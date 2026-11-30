@@ -4,6 +4,7 @@ import {PublicationUncertainError,supabaseHostingDatabase} from './hosting-publi
 import {handleCommercialAction} from './commercial-routes.ts';
 import {blocksLineReceiptMutation,LINE_RECEIPT_TEST_ERROR} from './line-receipt-test.mjs';
 import {hostedCustomerLink} from './hosting-sales-links.mjs';
+import {paidIntakeMessage,readPrepaidInput,renderPrepaidNotice} from './prepaid-notice.mjs';
 
 const randomKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 const one=async(admin:any,table:string,field:string,value:string)=>{
@@ -71,12 +72,20 @@ export async function handleHostingAction({req,body,admin,user,dependencies:d}:a
       '制作データの保存先は自動管理します。保存先の変更は個別の移管確認が必要です。'},409);
     if(action==='admin_activate_order'){
       const code=String(body.order_code||'').trim().toUpperCase();
+      let payment;
+      try{payment=readPrepaidInput(body);}catch(error:any){return d.json({error:error.message},400);}
       await reserveHostingUrl(admin,user.id,code);
-      const key=randomKey(),r=await hostingRpc(admin,'activate_order',{p_actor:user.id,p_order:code,p_key_hash:await hostingHash(key)});
+      const key=randomKey();
+      let r;
+      try{
+        r=await hostingRpc(admin,'confirm_prepaid',{p_actor:user.id,p_order:code,p_key_hash:await hostingHash(key),
+          p_received_on:payment.receivedOn,p_received_amount:payment.receivedAmount,p_method:payment.method,p_consent_reference:payment.consentReference});
+      }catch(error:any){return d.json({error:error?.message||'入金確認を記録できませんでした。'},409);}
       if(r.already_active)return d.json({ok:true,site_id:r.site_id,already_active:true,warning:'入金確認は保存済みです。制作案内が必要なら「ヒアリングURL再送」を使ってください。'});
       const order=await one(admin,'website_orders','order_code',code);
       const intake=hostedCustomerLink('website-intake.html',r.site_id,key,true);
-      const sent=await d.linePush(order?.line_user_id,'お振込みによるご入金を確認いたしました。\nこのたびはご注文いただき、ありがとうございます。\n\nSITE ID：'+r.site_id+'\n制作内容・写真は、下の専用URLからご入力ください。\n'+intake);
+      const notice=renderPrepaidNotice(order);
+      const sent=await d.linePush(order?.line_user_id,paidIntakeMessage(r.site_id,intake,notice));
       return d.json({ok:true,site_id:r.site_id,...(sent.skipped||sent.ok!==true?{warning:'入金確認は保存済みです。ヒアリングURLのLINE再送が必要です。'}:{})});
     }
     if(!/^[A-Za-z0-9_-]{3,32}$/.test(siteId))return d.json({error:'SITE IDが不正です。'},400);

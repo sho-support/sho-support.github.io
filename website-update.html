@@ -68,7 +68,10 @@ const date=v=>v?new Date(v).toLocaleDateString('ja-JP'):'';
   if(site.status!=='live')throw new Error('現在は更新依頼を受け付ける状態ではありません。LINEでご相談ください。');
   let lines=['SITE ID: '+id,'サイト: '+(site.site_name||'ホームページ')];
   if(site.adjustment_free_until)lines.push('30日間の無料調整期間: '+date(site.adjustment_free_until)+'まで');
-  if(site.update_free_until)lines.push('3か月無料更新期間: '+date(site.update_free_until)+'まで（月8回まで）');
+  if(site.update_free_until){
+   const end=new Date(site.update_free_until).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'short'});
+   lines.push((r.paid_initial_update?'支払い済みの初月更新（期間内8回）':'3か月無料更新（月8回）')+' '+end+'まで（日本時間）');
+  }
   lines.push(r.analytics_available===false?'アクセス集計は現在準備中です。':'公開後のページ表示：累計 '+Number(r.views_total||0).toLocaleString()+' 回・本日 '+Number(r.views_today||0).toLocaleString()+' 回（同じ人の複数閲覧を含む）');
   account.textContent=lines.join(' ／ ');form.hidden=false;
  }catch(e){account.textContent=e.message||'専用URLを確認できませんでした。';}
@@ -89,7 +92,7 @@ form.addEventListener('submit',async e=>{
    files[category].push({name:file.name,path:ticket.path});
   }
   const r=await api('request_update',{detail,files});
-  const desc=r.category==='free_monthly'?'無料更新枠として受付しました（内容確認後に確定）':r.category==='free_adjustment_review'?'公開後30日間の無料調整として内容を確認します':'料金を確認し、必要なら見積りをLINEでご案内します';
+  const desc=r.category==='free_monthly'?'契約中の更新枠として受け付けました（内容確認後に確定）':r.category==='free_adjustment_review'?'公開後30日間の無料調整として内容を確認します':'料金を確認し、必要なら見積りをLINEでご案内します';
   result.className='success';result.textContent='更新依頼 #'+r.request_id+' を受け付けました。'+desc+'。確認後にLINEでご連絡します。';
   btn.textContent='依頼を送信しました';
  }catch(err){result.className='error';result.textContent=err.message||'送信に失敗しました。';btn.disabled=false;btn.textContent='この内容で更新を依頼する';}

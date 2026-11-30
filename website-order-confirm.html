@@ -1,8 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-X4VPQ87Q67"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","G-X4VPQ87Q67");</script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080808">
 <meta name="robots" content="noindex,nofollow"><title>制作申込み内容の確認 | SHO WEB SUPPORT</title>
 <link rel="stylesheet" href="website-theme.css">
@@ -28,7 +26,7 @@ footer{padding:26px 0;color:#666;font-size:.64rem;border-top:1px solid var(--lin
 <section class="hero"><small>FINAL REVIEW</small><h1>制作申込み内容の確認</h1><p>この画面では制作内容の見積りを依頼します。ここでは支払い・契約確定は発生しません。最終金額・制作時期はLINEで確認後にご案内し、入金確認後に制作を開始します。</p></section>
 
 <section class="review" id="review">
-<div class="review-head"><span>ORDER DETAILS</span><b>ご注文内容</b></div>
+<div class="review-head"><b>見積り依頼内容</b></div>
 <div class="rows">
 <div class="row"><span>制作プラン</span><strong id="plan">—</strong></div>
 <div class="row" id="templateRow"><span>デザイン</span><strong id="template">—</strong></div>
@@ -53,7 +51,7 @@ footer{padding:26px 0;color:#666;font-size:.64rem;border-top:1px solid var(--lin
 </div>
 <div class="notice"><strong>お申込み前にご確認ください</strong><br>
 ・表示金額は選択済みの初月更新料を含む概算です（該当する場合）。正式公開URLの取得・設定費、追加機能等はLINEでお見積りします。SHO標準URLは公開維持費に含み、正式URLをお支払い前にご案内します。<br>
-・<a href="website-template-preview.html?trial=1" target="_blank" rel="noopener">無料試作</a>でデザインの方向性を確認できます。支払方法は銀行振込です。振込前に、正式見積りで制作範囲・正式URL・最終金額・制作時期をご確認ください。URLが未確定の段階では振込をお願いしません。<br>
+・<a href="website-template-preview.html?trial=1" target="_blank" rel="noopener">無料試作</a>でデザインの方向性を確認できます。支払方法は銀行振込です。振込前に、正式見積りで制作範囲・正式URL・最終金額・納品期限をご確認ください。URLが未確定の段階では振込をお願いしません。<br>
 ・振込前のキャンセルは無料です。入金確認と必要素材の受領後に制作を開始し、公開・納品の前にお客様が内容を確認・承認します。<br>
 ・承認した内容を公開または納品した後は、お客様都合による制作料金の返金は原則お受けしません。公開・納品前の精算や、契約内容と異なる場合は<a href="website-legal.html#cancellation" target="_blank" rel="noopener">キャンセル・返金条件</a>をご確認ください。<br>
 ・フォームで受け付ける画像素材は合計50点・30MBまで、1点7MB以内です。多い場合はお申込み前にLINEでご相談ください。</div>
@@ -66,8 +64,8 @@ footer{padding:26px 0;color:#666;font-size:.64rem;border-top:1px solid var(--lin
 <div class="error" id="error"></div>
 
 <section class="done" id="done">
-<div class="done-label">ORDER RECEIVED</div><h2>お申し込みを受け付けました。</h2>
-<p>ご注文内容は受付済みです。注文IDを控えてください。</p>
+<div class="done-label">ORDER RECEIVED</div><h2>見積り依頼を受け付けました。</h2>
+<p>注文IDを控え、続けてLINEを送信してください。</p>
 <div class="order-id" id="orderId">—</div>
 <p><strong style="color:#fff">こちらからLINEを開き、入力済みのメッセージをそのままお送りください。</strong><br>送信後、LINEで制作のご案内をお届けします。</p>
 <a class="line-btn" id="lineBtn" href="#">LINEを開いて、入力済みのメッセージをそのままお送りください</a>
@@ -95,26 +93,26 @@ const summaryText=()=>[
  '更新: '+updateLabels[state.update],
  '公開維持: 初年度は制作料金込み。2年目以降6,000円／年（税込・年払い）。自動更新・自動課金なし。',
  restorationNote,
- '公開URLの希望: '+(state.domain?'お客様の独自ドメインを相談（設定代行 ¥5,000〜＋実費）':'SHO標準URLを相談（正式URLは振込前に確認）'),
+ '公開URLの希望: '+(state.domain?'お客様の独自ドメインを相談（設定代行 ¥5,000〜（税込）＋実費）':'SHO標準URLを相談（正式URLは振込前に確認）'),
  state.extraRequest?.trim()?'追加ページ・機能の相談: '+state.extraRequest.trim():null
 ].filter(Boolean).join('\n');
 document.getElementById('plan').textContent=planLabels[state.plan];
 document.getElementById('templateRow').hidden=state.plan!=='semi';
 document.getElementById('template').textContent=state.plan==='semi'?names[state.template]:'—';
 document.getElementById('update').textContent=updateLabels[state.update]||state.update;
-document.getElementById('domain').textContent=state.domain?'お客様の独自ドメインを相談 / ¥5,000〜＋実費':'SHO標準URLを相談（正式URLは振込前に確認）';
+document.getElementById('domain').textContent=state.domain?'お客様の独自ドメインを相談 / ¥5,000〜（税込）＋実費':'SHO標準URLを相談（正式URLは振込前に確認）';
 document.getElementById('extraRow').hidden=!String(state.extraRequest||'').trim();
 document.getElementById('extra').textContent=String(state.extraRequest||'').trim();
 const monthly=state.plan==='one'&&state.update==='unlimited'?7000:0;
 document.getElementById('amountLabel').textContent=monthly?'制作＋初月更新（概算）':'制作基本料金';
 document.getElementById('amount').textContent='¥'+(prices[state.plan]+monthly).toLocaleString()+'〜';
-document.getElementById('amountNote').textContent=monthly?'制作 ¥'+prices[state.plan].toLocaleString()+'〜 ＋ 初月更新 ¥7,000。翌月以降 ¥7,000/月。開始時期と最終金額は事前確認。':'更新・ドメイン等の追加費用はご相談内容によって別途発生します。';
+document.getElementById('amountNote').textContent=monthly?'制作 ¥'+prices[state.plan].toLocaleString()+'〜 ＋ 初月更新 ¥7,000。翌月以降の継続はご希望時に改めて申込み・お支払い。':'更新・ドメイン等の追加費用はご相談内容によって別途発生します。';
 
 document.getElementById('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText());alert('注文内容をコピーしました。')}catch{alert('コピーできませんでした。')}};
 document.getElementById('downloadBtn').onclick=()=>{
  const lines=[
   'SHO WEB SUPPORT',
-  'ホームページ制作 ご注文内容',
+  'ホームページ制作 見積り依頼内容',
   '',
   '制作プラン：'+planLabels[state.plan],
   state.plan==='semi'?'デザイン：'+names[state.template]:null,
@@ -125,9 +123,9 @@ document.getElementById('downloadBtn').onclick=()=>{
   '公開URL：'+(state.domain?'お客様の独自ドメインを相談':'SHO標準URLを相談（正式URLは振込前に確認）'),
   state.extraRequest?.trim()?'追加相談：'+state.extraRequest.trim():null,
   '',
-  '概算料金：¥'+(prices[state.plan]+(state.plan==='one'&&state.update==='unlimited'?7000:0)).toLocaleString()+'〜',
+  '概算料金：¥'+(prices[state.plan]+monthly).toLocaleString()+'〜（税込）',
   '',
-  '※正式公開URL・追加費用・合計金額・振込先はLINEで確定後にご案内します。'
+  '※正式URL・納品期限・合計金額・振込先は正式見積りでお知らせします。'
  ].filter(v=>v!==null);
  const scale=2,w=900,pad=64,lineH=48,headH=150,maxTextWidth=w-pad*2;
  const measurer=document.createElement('canvas').getContext('2d');

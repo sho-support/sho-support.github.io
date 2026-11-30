@@ -6,6 +6,7 @@ import {issueIntakeUpload,UploadGateError} from '../_shared/upload-gate.ts';
 import {handleHostingAction} from '../_shared/hosting-routes.ts';
 import {cloudflareHostingEnabled} from '../_shared/hosting-mode.ts';
 import {reserveHostingUrl} from '../_shared/hosting-service.ts';
+import {paidIntakeMessage,renderPrepaidNotice} from '../_shared/prepaid-notice.mjs';
 import { adminClient, getUser, json, linePush, notifyOwner, triggerWebsiteWorker, setGithubPagesSource, publishApprovedStagedBranch, verifyWebsiteBeforeDelivery, requireStablePublicationUrl, normalizeCustomerHostname, freeWebsiteUrl, resolveFreeWebsiteUrl, setGithubPagesDomain } from './_shared/website.ts';
 
 const allowedOrigins = SALES_ORIGINS;
@@ -33,7 +34,7 @@ async function resolveAccess(admin:any, siteId:string, key:string) {
   if (!/^[A-Za-z0-9_-]{3,32}$/.test(siteId) || key.length < 20 || key.length > 200) return null;
   const { data: order, error } = await admin
     .from('website_orders')
-    .select('order_code,status,plan,template_style,site_id,customer_access_token_hash')
+    .select('order_code,status,plan,template_style,site_id,customer_access_token_hash,selections')
     .eq('site_id', siteId)
     .maybeSingle();
   if (error) throw error;
@@ -261,7 +262,7 @@ Deno.serve(async(req)=>{
     if(action==='admin_resend_intake'){
       const resendCode=String(body?.order_code||'').trim().toUpperCase();
       if(!/^(?:[FSP]\d{4,6}|\d{4,10})$/.test(resendCode))return json({error:'注文IDが不正です。'},400);
-      const {data:target,error:targetErr}=await admin.from('website_orders').select('order_code,status,site_id,line_user_id').eq('order_code',resendCode).maybeSingle();
+      const {data:target,error:targetErr}=await admin.from('website_orders').select('order_code,status,site_id,line_user_id,selections').eq('order_code',resendCode).maybeSingle();
       if(targetErr)throw targetErr;
       if(!target||target.status!=='site_created'||!target.site_id||!target.line_user_id)return json({error:'ヒアリングURLを再送できる注文ではありません。'},409);
       const {data:resendSite,error:resendSiteError}=await admin.from('website_sites').select('status').eq('site_id',target.site_id).single();
@@ -273,7 +274,10 @@ Deno.serve(async(req)=>{
         :salesUrl(req,'/website-intake.html?id=')+encodeURIComponent(target.site_id)+'&prod=1&key='+encodeURIComponent(newKey);
       const {error:tokenErr}=await admin.from('website_orders').update({customer_access_token_hash:await sha256Hex(newKey),access_token_created_at:new Date().toISOString()}).eq('order_code',resendCode);
       if(tokenErr)throw tokenErr;
-      const sent=await linePush(target.line_user_id,'制作内容・写真の入力URLを再送します。最新のURLから入力してください。\n\n'+url);
+      const notice=renderPrepaidNotice(target);
+      const sent=await linePush(target.line_user_id,notice
+        ?paidIntakeMessage(target.site_id,url,notice)
+        :'制作内容・写真の入力URLを再送します。最新のURLから入力してください。\n\n'+url);
       if(sent.skipped||sent.ok===false)return json({error:'LINE送信に失敗しました。LINE設定やお客様のブロック状態を確認して再送してください。'},502);
       await notifyOwner('【制作ヒアリングURL再送】注文 '+resendCode);
       return json({ok:true,site_id:target.site_id,resent:true});
@@ -456,6 +460,7 @@ Deno.serve(async(req)=>{
 
   const order=await resolveAccess(admin,siteId,key);
   if(!order) return json({error:'専用URLが無効です。LINEで届いた最新のURLをご利用ください。'},403);
+  const paidInitialUpdate=order.plan==='one'&&order.selections?.commercial_quote?.snapshot?.update_initial_fee_jpy===7000;
 
   const { data: site, error: siteError } = await admin
     .from('website_sites')
@@ -467,11 +472,13 @@ Deno.serve(async(req)=>{
   if(action==='load'){
     const {data:intake,error}=await admin.from('website_intakes').select('payload,last_saved_at,submitted_at').eq('site_id',siteId).maybeSingle();
     if(error) throw error;
+    const notice=renderPrepaidNotice(order);
     return new Response(JSON.stringify({
       ok:true,
       site,
       order:{order_code:order.order_code,plan:order.plan,template_style:order.template_style},
-      intake:intake||null
+      intake:intake||null,
+      payment_notice:notice?.method==='line_download'?notice.content:null
     }),{status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':allowedOrigin}});
   }
 
@@ -485,7 +492,7 @@ Deno.serve(async(req)=>{
         viewsToday=Number((rows||[]).find((r:any)=>r.view_date===day)?.views||0);
       }
     }
-    return json({ok:true,site,plan:order.plan,views_total:viewsTotal,views_today:viewsToday,analytics_available:!cloudflareHostingEnabled()});
+    return json({ok:true,site,plan:order.plan,paid_initial_update:paidInitialUpdate,views_total:viewsTotal,views_today:viewsToday,analytics_available:!cloudflareHostingEnabled()});
   }
   if(action==='request_update'){
     if(site.status!=='live')return json({error:'公開中のサイトのみ更新を受け付けています。'},409);
@@ -506,7 +513,8 @@ Deno.serve(async(req)=>{
     }
     const problem=await intakeAssetProblem(admin,siteId,{files:safeFiles},true);if(problem)return json({error:problem.message},problem.status);
     const now=new Date(),jst=new Date(now.getTime()+9*3600000),start=new Date(Date.UTC(jst.getUTCFullYear(),jst.getUTCMonth(),1,-9,0,0));
-    const {count,error:countError}=await admin.from('website_update_requests').select('id',{count:'exact',head:true}).eq('site_id',siteId).eq('billing_category','free_monthly').neq('status','cancelled').gte('created_at',start.toISOString());
+    const cycleStart=paidInitialUpdate&&site.published_at?site.published_at:start.toISOString();
+    const {count,error:countError}=await admin.from('website_update_requests').select('id',{count:'exact',head:true}).eq('site_id',siteId).eq('billing_category','free_monthly').neq('status','cancelled').gte('created_at',cycleStart);
     if(countError)throw countError;
     let category='estimate_required';
     if(site.update_free_until&&new Date(site.update_free_until)>now&&(count||0)<8)category='free_monthly';

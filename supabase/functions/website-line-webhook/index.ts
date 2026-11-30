@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
           } else {
             await reply(
               event.replyToken,
-              `ご注文を受け付けました。\n注文ID: ${order.order_code}\n${planLabel} ¥${Number(order.amount_from || 0).toLocaleString()}〜${templateLine}\n\nまず制作内容を確認し、確定した合計金額と振込先を改めてこのLINEでご案内します。正式なお見積り前にお振込みいただく必要はありません。入金確認後、SITE IDと制作ヒアリングURLをお送りします。`,
+              `見積り依頼を受け付けました。\n注文ID: ${order.order_code}\n${planLabel} ¥${Number(order.amount_from || 0).toLocaleString()}〜（税込）${templateLine}\n\nこの受付では支払いは発生しません。制作範囲、納品期限、合計金額、正式URLと振込先は改めて正式見積りに記載します。正式見積りの内容を確認してから、申込み・お支払いにお進みください。`,
             );
           }
           continue;

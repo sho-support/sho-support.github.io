@@ -2,13 +2,13 @@ import {HOSTING_OFFER,HOSTING_RESTORATION} from './hosting-offer.mjs';
 import {isTestBankMessage} from './bank-transfer.mjs';
 export const DEFAULT_TERMS=Object.freeze({
  hosting:'SHO管理の標準URL・HTTPS・静的サイト配信・公開版保管と障害時復旧対応。契約期間中はサーバー変更を理由にURLを変更しません。永久利用権や完全無停止は保証しません。',
- cancellation:'入金前は無料。入金後・制作開始前は振込手数料と外部実費を除き返金。開始後は完了作業相当額と外部実費を控除します。公開・納品後は契約不一致の修正を除き原則返金なし。法令上の権利を妨げません。',
- handover:`継続しない場合は満了前に公式LINEへ連絡。完成ファイルと素材・利用権・設定説明を引き渡します。SHOドメイン所有権の移転は含みません。接続代行は別見積り。満了後${HOSTING_RESTORATION.handover_days}日間は引き渡し確認用に保管します。`,
+ cancellation:'振込前は、見積りに同意した後でも公式LINEで無料でキャンセルできます。公開・納品前のお客様都合の解約では、事前に合意した完了工程の対価と、事前に同意された取消不能な外部実費のみを、重複なく法令で許される範囲で精算します。着手前の制作料金は0円です。解約に伴う違約金や予定損害賠償額は、同種の消費者契約で生じる平均的な損害額を上限とします。内訳を示し、残額を返金します。返金の振込手数料は当方が負担します。お客様が最終承認した内容を公開または納品した後は、お客様都合による制作料金の返金は原則お受けしません。未提供の有料維持・更新の料金は別途精算します。仕様との不一致や当方の事情がある場合の修正、減額、解除・返金、損害賠償など、法令上の権利は妨げません。',
+ handover:`継続の申込みと入金がない場合は、満了時に公開を停止します。継続しない旨のご連絡は任意です。完成ファイルと素材・利用権・設定説明を引き渡します。SHOドメイン所有権の移転は含みません。接続代行は別見積り。満了後${HOSTING_RESTORATION.handover_days}日間は引き渡し確認用に保管します。`,
  rights:'お客様提供素材の権利はお客様に帰属します。共通テンプレート・第三者素材は各利用権に従います。独占的著作権の一括移転やAI生成物への著作権発生は保証しません。',
  data:`制作・運営に必要な範囲で指定事業者へ処理を委託します。引き渡し確認は満了後${HOSTING_RESTORATION.handover_days}日間です。標準復元のために保管するのは最終公開版です。満了後${HOSTING_RESTORATION.request_days}日間、期限内の復元申込みがある場合は案内した支払期限まで保管します。不要な情報は順次削除し、取引記録とバックアップは所定の保管期間に従います。`,
  backup:'完成ファイルを世代保管し、DB・素材を暗号化して別保管します。復元確認を含む運用を行います。完全無停止・復旧時間・データ損失ゼロは保証しません。',
  support:'公式LINEで受け付け、2営業日以内の一次回答を目標とします。24時間有人対応・復旧時間保証は含みません。内容更新・大幅変更は別料金です。',
- update_billing:'初回の内容更新料は公開日から1か月分。月8回は日本時間の暦月単位で繰越なし。継続時は事前に別途申込みと入金を確認し、自動継続・自動課金しません。'});
+ update_billing:'初回の有料更新は公開日から1か月分で、期間内の通常更新は8回までです。未使用回数の繰越はありません。継続時は事前に別途申込みと入金を確認し、自動継続・自動課金しません。'});
 const clean=(x,min,max,label)=>{if(typeof x!=='string'||x.trim().length<min||x.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(x)||/(?:__UNSET__|架空|テスト用|example\.com|XXXX)/i.test(x))throw Error(label+'を実際の情報で入力してください。');return x.trim();};
 export function makeSalesSettings(body,actor,now=new Date()){
  const enabled=body.enable===true,s=body.seller||{},bank=String(body.bank_message||'').trim(),reference=String(body.backup_reference||'').trim();

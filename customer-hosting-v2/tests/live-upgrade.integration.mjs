@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resourceDatabase} from './helpers/resource-db.mjs';
-import {commercialPolicy,quoteInput,COMMERCIAL_ADMIN as ADMIN} from './helpers/commercial-fixture.mjs';
+import {commercialPolicy,jstToday,quoteInput,COMMERCIAL_ADMIN as ADMIN} from './helpers/commercial-fixture.mjs';
 import {makeCommercialQuote,quoteRequest} from '../../supabase/functions/_shared/commercial-policy.mjs';
 
 const migrations=[
@@ -88,8 +88,10 @@ test('upgrade rehearsal on the live HP column and constraint structure, using fi
     await assert.rejects(rpc('activate_order',[ADMIN,code,KEY]),/acceptance|contract/);
     assert.equal((await q('select count(*)::int n from public.website_sites where site_id=$1',[n])).rows[0].n,0,'failed activation rolls back all inserts');
     await rpc('accept_contract',[ADMIN,code,fingerprint,'架空の同意返信・移行試験用の記録']);
-    assert.equal((await rpc('activate_order',[ADMIN,code,KEY])).site_id,n);
-    assert.equal((await rpc('activate_order',[ADMIN,code,KEY])).already_active,true);
+    await assert.rejects(rpc('activate_order',[ADMIN,code,KEY]),/Record the received payment/i);
+    const payment=[ADMIN,code,KEY,jstToday(),amount,'paper',''];
+    assert.equal((await rpc('confirm_prepaid',payment)).site_id,n);
+    assert.equal((await rpc('confirm_prepaid',payment)).already_active,true);
     const order=(await q('select status,selections from public.website_orders where order_code=$1',[code])).rows[0];
     assert.equal(order.status,'site_created');assert.equal(order.selections.commercial_quote.snapshot.policy.hosting.renewal_fee_jpy,6000);
     await assert.rejects(q("update public.website_orders set selections=jsonb_set(selections,'{final_quote_amount}','1') where order_code=$1",[code]),/immutable/);

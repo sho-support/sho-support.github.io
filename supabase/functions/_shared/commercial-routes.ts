@@ -4,6 +4,7 @@ import {DEFAULT_TERMS,makeSalesSettings} from './commercial-setup.mjs';
 import {HOSTING_OFFER} from './hosting-offer.mjs';
 import {bankForSettings,isTestBankMessage} from './bank-transfer.mjs';
 import {isLineReceiptTestCode,LINE_RECEIPT_TEST_ERROR} from './line-receipt-test.mjs';
+import {renderPrepaidNotice} from './prepaid-notice.mjs';
 const read=async(admin:any,table:string,key:string,value:string)=>{const r=await admin.from(table).select('*').eq(key,value).maybeSingle();if(r.error)throw r.error;return r.data;};
 // Called only AFTER the shared handler has authenticated a current administrator.
 export async function handleCommercialAction({body,admin,user,dependencies:d}:any):Promise<Response|null>{
@@ -72,7 +73,7 @@ export async function handleCommercialAction({body,admin,user,dependencies:d}:an
   }
   const order=await read(admin,'website_orders','order_code',code);if(!order)return d.json({error:'注文が見つかりません。'},404);
   const stored=order.selections?.commercial_quote;
-  if(action==='admin_contract_detail')return d.json({contract:stored?{fingerprint:stored.fingerprint,state:stored.state,message:stored.message,accepted_at:stored.accepted_at||null,acceptance_reference:stored.acceptance_reference||null}:null});
+  if(action==='admin_contract_detail')return d.json({contract:stored?{fingerprint:stored.fingerprint,state:stored.state,message:stored.message,accepted_at:stored.accepted_at||null,acceptance_reference:stored.acceptance_reference||null}:null,payment_notice:renderPrepaidNotice(order)});
   if(order.status!=='pending_payment'||!order.line_user_id)return d.json({error:'LINE連携済みで入金待ちの注文だけ、正式見積りを送信できます。'},409);
   if(order.selections?.final_quote_sent_at)return d.json({error:'正式見積りは送信済みです。訂正が必要ならお客様と個別に確認してください。'},409);
   const request=quoteRequest(body);

@@ -17,6 +17,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(5,5,6,.95);border-bottom
 .head{flex-wrap:wrap;padding:10px 0;gap:7px}.head .brand{font-size:.9rem}.head>div{flex-wrap:wrap;gap:12px!important}.head .back{display:inline-flex;align-items:center;min-height:32px;white-space:nowrap}
 [data-acceptance-reference]{display:block;width:100%;min-height:44px;margin:6px 0 10px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#070709;color:#fff;font:inherit}
 @media(max-width:600px){.head{display:block}.head>div{margin-top:3px;justify-content:space-between}.head .brand{font-size:.85rem}.head .back{font-size:.69rem}}
+ .payment-form{display:grid;gap:8px}.payment-form label{display:grid;gap:4px}.payment-form label[hidden]{display:none}.payment-form input,.payment-form select{min-width:0;width:100%;max-width:100%;min-height:44px}
 </style>
 </head>
 <body>
@@ -35,6 +36,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(5,5,6,.95);border-bottom
 </main>
 <script type="module">
 import { requireWebsiteSession, websiteSupabase, websiteApi } from '../website-client.js';
+import {savePaymentNotice} from '../website-payment-notice.js';
 (async()=>{
  await requireWebsiteSession(location.href);
  const list=document.getElementById('list'),msg=document.getElementById('message');
@@ -142,6 +144,14 @@ import { requireWebsiteSession, websiteSupabase, websiteApi } from '../website-c
      panel.querySelectorAll('.revision-line').forEach(d=>d.addEventListener('click',e=>{if(!e.target.closest('summary,a,button,input'))d.open=false;}));
    }catch(e){panel.textContent='履歴の取得に失敗しました：'+String(e.message||e);}
  }
+ function paymentForm(order){
+   return '<div class="note payment-form" data-payment-form>'+
+     '<label>実際の入金日（日本時間）<input type="date" data-received-on></label>'+
+     '<label>実際の入金額（円）<input type="number" min="1" max="3000000" step="1" inputmode="numeric" data-received-amount></label>'+
+     '<label>受領・承諾通知書の交付方法<select data-notice-method><option value="paper">書面で交付</option><option value="line_download">同意を得た電子交付（LINEから保存・印刷）</option></select></label>'+
+     '<label data-notice-reference-wrap hidden>電子交付への同意返信の日時・識別情報<input type="text" maxlength="240" data-notice-reference autocomplete="off"></label>'+
+     '<button type="button" class="btn activate" data-activate="'+esc(order.order_code)+'">入金記録・案件作成・制作案内を送信</button></div>';
+ }
  async function load(){
    const openOrders=new Set([...list.querySelectorAll('.order-card[open]')].map(el=>el.dataset.order));
    msg.innerHTML='';
@@ -162,9 +172,9 @@ import { requireWebsiteSession, websiteSupabase, websiteApi } from '../website-c
        const archivedQuote=o.status==='cancelled'&&o.contract_state;
        const line=o.line_display_name|| (o.line_user_id?'LINE連携済み':'未連携');
        return '<details '+(openOrders.has(String(o.order_code).toUpperCase())?'open ':'')+'class="card order-card" data-order="'+esc(String(o.order_code).toUpperCase())+'" data-site="'+esc(String(o.site_id||'').toUpperCase())+'" data-stage="'+esc(o.status==='site_created'?(o.site_status||'request_waiting'):o.status)+'"><summary class="top"><span class="firstline"><span class="id">'+esc(o.order_code)+'</span><span class="name">'+esc(plans[o.plan]||o.plan)+'</span><span class="meta">'+esc(fmt(o.created_at))+'</span></span><span class="badge '+esc(o.status)+'">'+esc(o.status==='site_created'?(progress[o.site_status]||labels[o.status]):(labels[o.status]||o.status))+'</span><span class="chevron">＋</span></summary><div class="body"><div class="kv"><span>お客様</span><b>'+esc(line)+'</b><span>テンプレート</span><b>'+esc(o.template_style||'—')+'</b><span>制作料金</span><b>¥'+Number(o.amount_from||0).toLocaleString()+'〜</b><span>SITE ID</span><b>'+esc(o.site_id||'未発行')+'</b></div>'+(o.extra_request?'<div class="note" style="color:#ebca85"><strong>追加ページ・機能の見積り相談あり</strong><br>'+esc(o.extra_request)+'<br>合計金額の案内・入金確認後に案件を作成してください。</div>':'')+
-       (can?'<div class="quotebox"><label>確定制作料金（税込・更新料と公開維持費を除く）<input data-final-amount type="number" min="'+Number(o.amount_from||15000)+'" max="3000000" step="1" value="'+Number(o.quoted_production_amount||o.amount_from||0)+'"></label><label>公開URL（空欄ならSHO標準URLを予約／独自ドメインは個別設定）<input data-public-domain type="text" spellcheck="false" value="'+esc(o.quote_request?.public_domain==='free'||(o.final_public_domain||'').startsWith('https://sho-support.github.io/site-')?'':o.final_public_domain||'')+'" placeholder="独自ドメイン利用時のみ例: bandname.jp" autocomplete="off"></label><label class="domain-proof"><input type="checkbox" data-domain-confirm>このドメインを管理でき、継続更新と印刷物への掲載について確認済み</label><label>制作範囲・提供時期（必須）<textarea data-delivery-terms rows="3" maxlength="240" placeholder="例：1ページ・5項目。入金と全素材の受領から14日以内に初回制作案を提示。お客様の確認待ちは除く。">'+esc(o.quote_request?.delivery_terms||'')+'</textarea></label><label>申込・支払期限（日本時間・必須）<input data-payment-deadline type="date" value="'+esc(o.quote_request?.payment_deadline||'')+'"></label><label>追加内容・見積り補足（任意）<textarea data-quote-note rows="2" placeholder="例：追加ページ1枚を含む。その他追加費用なし。">'+esc(o.quote_request?.quote_note||'')+'</textarea></label><p>'+(o.final_quote_sent_at?'正式見積り送信済み：¥'+Number(o.final_amount||0).toLocaleString()+'（'+esc(fmt(o.final_quote_sent_at))+'） / URL：'+esc(o.final_public_domain||'未登録'):'まだ正式見積りを送信していません。確定金額と正式URLを先に確認してください。')+'</p><button class="btn quotebtn" data-quote="'+esc(o.order_code)+'" type="button"'+(o.final_quote_sent_at||!policyReady?' disabled':'')+'>'+(o.final_quote_sent_at?'正式見積り送信済み（再送不可）':'確定金額・振込先をLINEへ送信')+'</button></div>'+ (o.final_quote_sent_at?'<details class="mini-fold"><summary>送信した契約条件と同意確認</summary><div class="mini-fold-content"><button type="button" class="btn" data-contract="'+esc(o.order_code)+'">保存済みの見積り全文を見る</button><pre data-contract-text style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre>'+(o.contract_state==='accepted'?'<p>顧客の同意返信：管理者確認済み（'+esc(fmt(o.contract_accepted_at))+'）</p>':'<label>同意返信を確認したLINE日時・識別情報<input data-acceptance-reference maxlength="240" placeholder="例：11/13 18:30の「上記内容でお願いします」の返信"></label><p>顧客の同意返信を実際に確認してから記録してください。記録は管理者による確認証跡です。</p><button type="button" class="btn" data-accept-contract="'+esc(o.order_code)+'">同意返信を確認・記録する</button>')+'</div></details>':'')+'<button class="btn activate" data-activate="'+esc(o.order_code)+'" type="button"'+(o.final_quote_sent_at&&o.final_public_domain&&o.contract_state==='accepted'?'':' disabled')+'>入金確認済み → 案件作成・URL送信</button><div class="note">LINEの同意返信を記録し、実際の着金も確認してから案件作成してください。</div>':
+       (can?'<div class="quotebox"><label>確定制作料金（税込・更新料と公開維持費を除く）<input data-final-amount type="number" min="'+Number(o.amount_from||15000)+'" max="3000000" step="1" value="'+Number(o.quoted_production_amount||o.amount_from||0)+'"></label><label>公開URL（空欄ならSHO標準URLを予約／独自ドメインは個別設定）<input data-public-domain type="text" spellcheck="false" value="'+esc(o.quote_request?.public_domain==='free'||(o.final_public_domain||'').startsWith('https://sho-support.github.io/site-')?'':o.final_public_domain||'')+'" placeholder="独自ドメイン利用時のみ例: bandname.jp" autocomplete="off"></label><label class="domain-proof"><input type="checkbox" data-domain-confirm>このドメインを管理でき、継続更新と印刷物への掲載について確認済み</label><label>制作範囲（必須）<textarea data-delivery-terms rows="3" maxlength="240" placeholder="例：1ページ。プロフィール、写真5枚、イベント一覧、SNSリンクを掲載。">'+esc(o.quote_request?.delivery_terms||'')+'</textarea></label><label>納品期限（日数・必須）<input data-delivery-days type="number" min="1" max="180" step="1" value="'+esc(o.quote_request?.delivery_days||'')+'" autocomplete="off">入金と必要素材が揃った日の翌日から数えます。</label><label>申込・支払期限（日本時間・必須）<input data-payment-deadline type="date" value="'+esc(o.quote_request?.payment_deadline||'')+'"></label><label>追加内容・見積り補足（任意）<textarea data-quote-note rows="2" placeholder="例：追加ページ1枚を含む。その他追加費用なし。">'+esc(o.quote_request?.quote_note||'')+'</textarea></label><p>'+(o.final_quote_sent_at?'正式見積り送信済み：¥'+Number(o.final_amount||0).toLocaleString()+'（'+esc(fmt(o.final_quote_sent_at))+'） / URL：'+esc(o.final_public_domain||'未登録'):'まだ正式見積りを送信していません。確定金額と正式URLを先に確認してください。')+'</p><button class="btn quotebtn" data-quote="'+esc(o.order_code)+'" type="button"'+(o.final_quote_sent_at||!policyReady?' disabled':'')+'>'+(o.final_quote_sent_at?'正式見積り送信済み（再送不可）':'確定金額・振込先をLINEへ送信')+'</button></div>'+ (o.final_quote_sent_at?'<details class="mini-fold"><summary>送信した契約条件と同意確認</summary><div class="mini-fold-content"><button type="button" class="btn" data-contract="'+esc(o.order_code)+'">保存済みの見積り全文を見る</button><pre data-contract-text style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre>'+(o.contract_state==='accepted'?'<p>顧客の同意返信：管理者確認済み（'+esc(fmt(o.contract_accepted_at))+'）</p>':'<label>同意返信を確認したLINE日時・識別情報<input data-acceptance-reference maxlength="240" placeholder="例：11/13 18:30の「上記内容でお願いします」の返信"></label><p>顧客の同意返信を実際に確認してから記録してください。記録は管理者による確認証跡です。</p><button type="button" class="btn" data-accept-contract="'+esc(o.order_code)+'">同意返信を確認・記録する</button>')+'</div></details>':'')+(o.final_quote_sent_at&&o.final_public_domain&&o.contract_state==='accepted'?paymentForm(o):'<p class="note">同意返信を確認すると、入金確認の欄が開きます。</p>'):
        o.status==='pending_line'?'<button class="btn" disabled>お客様のLINE送信待ち</button>':
-       o.status==='site_created'?(o.site_status==='request_waiting'?'<button class="btn resend" data-resend="'+esc(o.order_code)+'" type="button">ヒアリングURLをLINEへ再送</button>':'<div class="note" style="font-size:.76rem;color:#d9ae5c">現在：'+esc(progress[o.site_status]||'案件進行中')+'</div>')+'<a class="btn activate" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px" href="index.html?site='+encodeURIComponent(o.site_id||'')+'">SITE ID '+esc(o.site_id||'')+' の制作管理を開く</a>':'')+
+       o.status==='site_created'?'<div class="note"><button class="btn" data-download-payment="'+esc(o.order_code)+'" type="button">受領・承諾通知書を保存</button><p>書面交付を選んだ場合は、保存した内容を印刷し、お客様に遅滞なく交付してください。</p></div>'+(o.site_status==='request_waiting'?'<button class="btn resend" data-resend="'+esc(o.order_code)+'" type="button">ヒアリングURLをLINEへ再送</button>':'<div class="note" style="font-size:.76rem;color:#d9ae5c">現在：'+esc(progress[o.site_status]||'案件進行中')+'</div>')+'<a class="btn activate" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px" href="index.html?site='+encodeURIComponent(o.site_id||'')+'">SITE ID '+esc(o.site_id||'')+' の制作管理を開く</a>':'')+
        (canCancel?'<button class="btn" type="button" data-cancel-unpaid="'+esc(o.order_code)+'">未入金の注文を取り消す</button>':'')+
        (archivedQuote?'<details class="mini-fold"><summary>取り消し前の見積り</summary><div class="mini-fold-content"><button type="button" class="btn" data-contract="'+esc(o.order_code)+'">保存済みの見積り全文を見る</button><pre data-contract-text style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre></div></details>':'')+
        '<details class="mini-fold" data-work-fold="'+esc(o.site_id||'')+'"><summary>制作確認・お客様確認・公開状況</summary><div class="mini-fold-content" data-work="'+esc(o.site_id||'')+'">開くと制作状況を読み込みます。</div></details><details class="mini-fold" data-history-fold="'+esc(o.site_id||'')+'"><summary>修正依頼・承認・更新履歴</summary><div class="mini-fold-content" data-history="'+esc(o.site_id||'')+'">開くと履歴を読み込みます。</div></details></div></details>';
@@ -184,7 +194,9 @@ import { requireWebsiteSession, websiteSupabase, websiteApi } from '../website-c
        const note=box?.querySelector('[data-quote-note]')?.value.trim()||'';
        const delivery=box?.querySelector('[data-delivery-terms]')?.value.trim()||'';
        const deadline=box?.querySelector('[data-payment-deadline]')?.value||'';
-       if(delivery.length<10||!deadline)return alert('制作範囲・提供時期と申込・支払期限を入力してください。');
+       const deliveryDays=Number(box?.querySelector('[data-delivery-days]')?.value||'');
+       if(delivery.length<10||!deadline||!Number.isInteger(deliveryDays)||deliveryDays<1||deliveryDays>180)
+         return alert('制作範囲、納品までの日数、申込・支払期限を入力してください。');
        const publicDomain=box?.querySelector('[data-public-domain]')?.value.trim().toLowerCase()||'';
        const domainConfirmed=box?.querySelector('[data-domain-confirm]')?.checked===true;
        const order=orders.find(o=>o.order_code===code);
@@ -196,7 +208,7 @@ import { requireWebsiteSession, websiteSupabase, websiteApi } from '../website-c
        catch(error){alert(error.message||'公開URLの確認に失敗しました。');return;}
        if(!confirm(code+' の初回合計 '+total.toLocaleString()+'円（税込、制作・初回公開維持・選択済み更新料を含む）、正式URL '+intendedUrl+' と振込先をお客様のLINEへ送信します。内容とURLを確認しましたか？'))return;
        btn.disabled=true;btn.textContent='LINEへ送信中…';
-       try{await api('admin_send_final_quote',{order_code:code,final_amount:finalAmount,public_domain:publicDomain||'free',domain_control_confirmed:publicDomain?domainConfirmed:true,quote_note:note,delivery_terms:delivery,payment_deadline:deadline});alert('正式見積りと振込先をLINEに送信しました。');await load()}
+       try{await api('admin_send_final_quote',{order_code:code,final_amount:finalAmount,public_domain:publicDomain||'free',domain_control_confirmed:publicDomain?domainConfirmed:true,quote_note:note,delivery_terms:delivery,delivery_days:deliveryDays,payment_deadline:deadline});alert('正式見積りと振込先をLINEに送信しました。');await load()}
        catch(e){alert(e.message||'見積りの送信に失敗しました。');btn.disabled=false;btn.textContent='確定金額・振込先をLINEへ送信'}
      });
      document.querySelectorAll('[data-cancel-unpaid]').forEach(btn=>btn.onclick=async()=>{
@@ -218,14 +230,32 @@ import { requireWebsiteSession, websiteSupabase, websiteApi } from '../website-c
        try{await api('admin_record_contract_acceptance',{order_code:code,quote_fingerprint:order.contract_fingerprint,acceptance_reference:reference});await load()}
        catch(e){alert(e.message||'同意確認の記録に失敗しました。');btn.disabled=false}
      });
+     document.querySelectorAll('[data-notice-method]').forEach(select=>{
+       select.onchange=()=>{select.closest('[data-payment-form]').querySelector('[data-notice-reference-wrap]').hidden=select.value!=='line_download';};
+     });
+     document.querySelectorAll('[data-download-payment]').forEach(btn=>btn.onclick=async()=>{
+       try{
+         const record=await api('admin_contract_detail',{order_code:btn.dataset.downloadPayment});
+         if(!record.payment_notice?.content)throw new Error('この注文には受領・承諾通知書の記録がありません。');
+         savePaymentNotice(record.payment_notice.content);
+       }catch(error){alert(error.message||'通知書を保存できませんでした。');}
+     });
      document.querySelectorAll('[data-activate]').forEach(btn=>btn.onclick=async()=>{
        const code=btn.dataset.activate;
        const thisOrder=orders.find(o=>o.order_code===code);
+       const box=btn.closest('[data-payment-form]');
+       const receivedOn=box.querySelector('[data-received-on]').value;
+       const receivedAmount=Number(box.querySelector('[data-received-amount]').value);
+       const method=box.querySelector('[data-notice-method]').value;
+       const noticeReference=box.querySelector('[data-notice-reference]').value.trim();
+       if(!receivedOn||!Number.isInteger(receivedAmount)||receivedAmount<1)return alert('実際の入金日と受領額を入力してください。');
+       if(receivedAmount!==thisOrder.final_amount)return alert('実際の入金額と正式見積りの合計が一致しません。');
+       if(method==='line_download'&&noticeReference.length<8)return alert('電子交付を別途承諾した返信の日時を入力してください。');
        if(thisOrder?.extra_request&&!confirm('追加ページの見積り確定・合計金額の案内・入金確認は完了していますか？'))return;
        if(!confirm(code+' の入金を確認済みとして、SITE IDを発行しヒアリングURLを送信しますか？'))return;
        btn.disabled=true;btn.textContent='処理中…';
-       try{const r=await api('admin_activate_order',{order_code:code});alert(r.warning||('SITE ID '+r.site_id+' を発行し、LINEへヒアリングURLを送りました。'));await load()}
-       catch(e){alert(e.message||'処理に失敗しました。');btn.disabled=false;btn.textContent='入金確認済み → 案件作成・URL送信'}
+       try{const r=await api('admin_activate_order',{order_code:code,received_on:receivedOn,received_amount:receivedAmount,notice_method:method,notice_consent_reference:noticeReference});alert(r.warning||(method==='paper'?'受領記録を保存しました。案件の通知書を印刷し、お客様へ書面で交付してください。':'受領記録を保存し、電子通知書付きのヒアリングURLをLINEで案内しました。'));await load()}
+       catch(e){alert(e.message||'処理に失敗しました。');btn.disabled=false;btn.textContent='入金記録・案件作成・制作案内を送信'}
      });
      document.querySelectorAll('[data-resend]').forEach(btn=>btn.onclick=async()=>{
        const code=btn.dataset.resend;

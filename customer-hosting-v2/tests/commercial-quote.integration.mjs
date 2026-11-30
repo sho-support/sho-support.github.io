@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {resourceDatabase} from './helpers/resource-db.mjs';
 import {edgeHarness,postgrestFixture} from './helpers/edge-harness.mjs';
 import {makeCommercialQuote,quoteRequest} from '../../supabase/functions/_shared/commercial-policy.mjs';
-import {commercialPolicy,quoteInput,COMMERCIAL_ADMIN as ADMIN} from './helpers/commercial-fixture.mjs';
+import {commercialPolicy,jstToday,paidInput,quoteInput,COMMERCIAL_ADMIN as ADMIN} from './helpers/commercial-fixture.mjs';
 const STRANGER='33333333-3333-4333-8333-333333333333',HASH='a'.repeat(64),DOMAIN='contract.example';
 const hash=async x=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))).toString('hex');
 test('frozen commercial contract and acceptance on synthetic SQL and actual Edge handlers',async t=>{
@@ -41,17 +41,34 @@ test('frozen commercial contract and acceptance on synthetic SQL and actual Edge
  });
  for(const[i,plan]of ['one','semi','full'].entries())await t.test(plan+': quotation -> explicit operator-attested customer acceptance -> atomic paid activation',async()=>{
   const o=await order(String(9110+i),plan);
-  const before=await send({action:'admin_activate_order',order_code:o.code});assert.equal(before.status,409);
+  const before=await send({action:'admin_activate_order',order_code:o.code,...paidInput(o.amount)});assert.equal(before.status,409);
   const sent=await send({action:'admin_send_final_quote',order_code:o.code,...quoteInput(o.amount)});assert.equal(sent.status,200,JSON.stringify(sent.body));
   assert.equal(sent.body.final_amount,o.amount);
-  assert.equal((await send({action:'admin_activate_order',order_code:o.code})).status,409);
+  assert.equal((await send({action:'admin_activate_order',order_code:o.code,...paidInput(o.amount)})).status,409);
   const detail=await send({action:'admin_contract_detail',order_code:o.code});assert.equal(detail.body.contract.state,'sent');
   assert.match(detail.body.contract.message,/キャンセル・返金/);assert.match(detail.body.contract.message,/解約・引き渡し/);
   const fingerprint=detail.body.contract.fingerprint;
   assert.equal((await send({action:'admin_record_contract_acceptance',order_code:o.code,quote_fingerprint:HASH,acceptance_reference:'架空の顧客の同意返信日時'})).status,409);
   assert.equal((await send({action:'admin_record_contract_acceptance',order_code:o.code,quote_fingerprint:fingerprint,acceptance_reference:'架空の顧客の同意返信日時'})).status,200);
-  const active=await send({action:'admin_activate_order',order_code:o.code});assert.equal(active.status,200,JSON.stringify(active.body));
-  assert.equal((await q('select selections from public.website_orders where order_code=$1',[o.code])).rows[0].selections.commercial_quote.acceptance_method,'operator_attested_LINE_reply');
+  const activate={action:'admin_activate_order',order_code:o.code};
+  assert.equal((await send(activate)).status,400);
+  assert.equal((await send({...activate,...paidInput(o.amount),notice_consent_reference:''})).status,400);
+  assert.equal((await send({...activate,...paidInput(o.amount-1)})).status,409);
+  assert.equal((await send({...activate,...paidInput(o.amount),received_on:'2026-02-31'})).status,400);
+  assert.equal((await q('select selections from public.website_orders where order_code=$1',[o.code])).rows[0].selections.prepaid_notice,undefined);
+  const method=plan==='semi'?'line_download':'paper';
+  const active=await send({...activate,...paidInput(o.amount,method)});assert.equal(active.status,200,JSON.stringify(active.body));
+  const {selections}=(await q('select selections from public.website_orders where order_code=$1',[o.code])).rows[0];
+  assert.equal(selections.commercial_quote.acceptance_method,'operator_attested_LINE_reply');
+  assert.equal(selections.prepaid_notice.method,method);
+  assert.equal(selections.prepaid_notice.received_amount_jpy,o.amount);
+  assert.equal(selections.prepaid_notice.received_on,jstToday());
+  const receipt=await send({action:'admin_contract_detail',order_code:o.code});
+  assert.match(receipt.body.payment_notice.content,/受領日.*\d{4}-\d{2}-\d{2}/);
+  assert.ok(receipt.body.payment_notice.content.includes(o.amount.toLocaleString('ja-JP')+'円'));
+  assert.match(receipt.body.payment_notice.content,/翌日から14日以内/);
+  assert.doesNotMatch(receipt.body.payment_notice.content,/試験用LINE返信/);
+  await assert.rejects(q("update public.website_orders set selections=selections-'prepaid_notice' where order_code=$1",[o.code]),/cannot be replaced/);
  });
  await t.test('unknown send reuses frozen recipient, body and LINE key despite later bank/policy edits',async()=>{
   const o=await order('9120'),d=await draft(o),a=await claim(o,d);
@@ -99,7 +116,7 @@ test('frozen commercial contract and acceptance on synthetic SQL and actual Edge
   assert.deepEqual(cancelled.selections.commercial_quote,quote);
   assert.equal((await send({action:'admin_send_final_quote',order_code:o.code,...quoteInput()})).status,409);
   assert.equal((await send({action:'admin_record_contract_acceptance',order_code:o.code,quote_fingerprint:d.fingerprint,acceptance_reference:'架空の同意返信日時'})).status,409);
-  assert.equal((await send({action:'admin_activate_order',order_code:o.code})).status,409);
+  assert.equal((await send({action:'admin_activate_order',order_code:o.code,...paidInput(o.amount)})).status,409);
   await assert.rejects(q("update public.website_orders set status='pending_payment' where order_code=$1",[o.code]),/cannot be reactivated/);
   assert.equal(h.messages.length,messages,'Cancelling alone makes no request to send a LINE message');
 
@@ -130,8 +147,8 @@ test('frozen commercial contract and acceptance on synthetic SQL and actual Edge
   try{
    await q('begin');
    await rpc('cancel_unpaid_order',[ADMIN,o.code]);
-   const activation=second.query('select public.website_hosting_activate_order($1,$2,$3)',[ADMIN,o.code,HASH]);
-   const rejected=assert.rejects(activation,/requires its sent quotation/);
+   const activation=second.query('select public.website_hosting_confirm_prepaid($1,$2,$3,$4,$5,$6,$7)',[ADMIN,o.code,HASH,jstToday(),o.amount,'paper','']);
+   const rejected=assert.rejects(activation,/正式見積りに対する同意/);
    await q('commit');await rejected;
    const [row]=(await q('select status,site_id from public.website_orders where order_code=$1',[o.code])).rows;
    assert.deepEqual(row,{status:'cancelled',site_id:null});

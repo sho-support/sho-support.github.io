@@ -4,7 +4,7 @@ const str=v=>String(v??'').trim().slice(0,3000);
 const themeIds=['rock','cafe','cute','minimal','premium','pop','vintage','cyber','organic','editorial'];
 function url(v){try{const u=new URL(str(v));return ['https:','http:'].includes(u.protocol)?u.toString():''}catch{return ''}}
 function asset(a){return a&&/^assets\/[a-z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(a.path||'')?a.path:''}
-function img(a,alt){return '<img src="'+esc(asset(a))+'" alt="'+esc(alt)+'" loading="lazy" decoding="async">'}
+function img(a,alt,hero=false){return '<img src="'+esc(asset(a))+'" alt="'+esc(alt)+'" '+(hero?'fetchpriority="high"':'loading="lazy"')+' decoding="async">'}
 function contactHref(v){
  const raw=str(v);
  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw))return 'mailto:'+raw;
@@ -27,8 +27,13 @@ function defaultContactLabel(type,v){
 }
 function link(label,v){const href=contactHref(v);return href?'<a class="btn sub" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':''}
 function explicitCopy(notes,location){
- const lines=String(notes||'').replace(/\r/g,'').split(/[\n。]/).map(v=>v.trim()).filter(Boolean);
+ const text=String(notes||'').replace(/\r/g,'');
  const place=location==='top'?'(?:トップ|TOP|一番上|上部)':'(?:下部|一番下|フッター)';
+ const quoted='[「『“]([^」』”\\n]{1,120})[」』”]';
+ const named=new RegExp(place+'(?:の方)?(?:には?|へ|[:：])\\s*'+quoted,'i').exec(text)
+  ||new RegExp(quoted+'(?:を|と)\\s*'+place+'(?:の方)?(?:に|へ)','i').exec(text);
+ if(named)return named[1].trim();
+ const lines=text.split(/[\n。]/).map(v=>v.trim()).filter(Boolean);
  for(const sentence of lines){
   if(!new RegExp(place,'i').test(sentence))continue;
   const quote=sentence.match(/[「『“]([^」』”]{1,120})[」』”]/);
@@ -87,7 +92,7 @@ export function renderSemiTemplate(ctx){
  }
  const yt=url(f.youtube);
  if(yt){const vid=youtubeId(yt);
-  sections.push(section('04 / MOVIE','MOVIE / YouTube',vid?'<div class="video video-frame"><iframe src="https://www.youtube-nocookie.com/embed/'+vid+'" title="'+esc(name+'の動画')+'" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>':'<div class="video">'+link('YouTubeを見る',yt)+'</div>','movie'));
+  sections.push(section('04 / MOVIE','MOVIE / YouTube',vid?'<div class="video video-frame"><iframe src="https://www.youtube-nocookie.com/embed/'+vid+'" title="'+esc(name+'の動画')+'" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><div class="video-link">'+link('YouTubeで開く',yt)+'</div>':'<div class="video">'+link('YouTubeを見る',yt)+'</div>','movie'));
   nav.push(['MOVIE','#movie']);
  }
  const social=[['YouTubeを見る',f.youtube],['Instagramで問い合わせ',f.instagram],['Xで問い合わせ',f.x_url],['TikTokで問い合わせ',f.tiktok],['Facebookで問い合わせ',f.facebook],[str(f.other_sns_name||'SNS'),f.other_sns]];
@@ -99,9 +104,10 @@ export function renderSemiTemplate(ctx){
  }
  const requestNotes=[str(f.image_text),str(f.final_notes)].filter(Boolean).join('\n');
  const topCopy=explicitCopy(requestNotes,'top');
+ const fallbackCopy=nav.some(([label])=>label==='LIVE')?'ライブ情報や最新のお知らせをお届けします。':'';
  const bottomCopy=explicitCopy(requestNotes,'bottom');
  const brand=logo?'<span class="brand-logo">'+img(logo,name+'のロゴ')+'</span><span class="brand-name">'+esc(name)+'</span>':'<span class="brand-name">'+esc(name)+'</span>';
- const hero=top[0]?'<div class="photo photo-live">'+img(top[0],name+' メイン写真')+'</div>':'<div class="photo photo-title">'+esc(name)+'</div>';
+ const hero=top[0]?'<div class="photo photo-live">'+img(top[0],name+' メイン写真',true)+'</div>':'<div class="photo photo-title">'+esc(name)+'</div>';
  const first=nav[0]||null;
  const action=first?'<div class="hero-actions"><a class="btn" href="'+first[1]+'">'+esc(first[0]==='LIVE'?'ライブ情報を見る':first[0]==='PHOTO'?'写真を見る':first[0]==='CONTACT'?'お問い合わせ':'詳しく見る')+'</a></div>':'';
  const customCSS=[
@@ -110,12 +116,12 @@ export function renderSemiTemplate(ctx){
  '.brand{display:flex;align-items:center;gap:12px}.brand-logo img{max-height:49px;max-width:70px;width:auto;height:auto;object-fit:contain}.brand-name{font-weight:950;font-size:clamp(.9rem,2vw,1.12rem);line-height:1.35;overflow-wrap:anywhere}.hero h1{font-size:clamp(2.1rem,5vw,4rem);line-height:1.14;overflow-wrap:anywhere;text-wrap:balance}',
  '.shot{position:relative;margin:0;overflow:hidden}.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.gallery{grid-auto-rows:minmax(155px,1fr)}.gallery-count-1{display:block;max-width:650px}.gallery-count-1 .shot{height:370px}.gallery-count-2{grid-template-columns:1fr 1fr;grid-template-rows:310px}.gallery-count-2 .shot:first-child{grid-row:auto;grid-column:auto}',
  '.member .avatar{overflow:hidden}.member .avatar img{width:100%;height:100%;object-fit:cover}.initial{font-size:2rem;color:var(--accent);font-weight:900}',
- '.member p{font-size:.84rem;color:var(--soft)}.minor-title{margin:25px 0 12px;font-size:1rem}.video-frame{min-height:0;aspect-ratio:16/9;overflow:hidden}.video-frame iframe{width:100%;height:100%;border:0}',
- '.customer-footer-note{font-size:1.05rem;font-weight:800;margin:0 0 14px;color:var(--accent)}.contact-links .btn{overflow-wrap:anywhere}.photo-live img.portrait-upload,.gallery .shot img.portrait-upload{object-fit:contain;background:var(--panel)}@media(max-width:760px){.event{grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}.event .date{grid-column:1}.event b{overflow-wrap:anywhere}.event .go{width:30px;height:30px}.gallery-count-1 .shot{height:285px}.gallery-count-2{grid-template-columns:1fr 1fr;grid-template-rows:190px}}'
+ '.member p{font-size:.84rem;color:var(--soft)}.minor-title{margin:25px 0 12px;font-size:1rem}.video-frame{min-height:0;aspect-ratio:16/9;overflow:hidden}.video-frame iframe{width:100%;height:100%;border:0}.video-link{margin-top:12px}',
+ '.customer-footer-note{font-size:1.05rem;font-weight:800;margin:0 0 14px;color:var(--accent-ink,var(--accent))}.contact-links .btn{overflow-wrap:anywhere}.photo-live img.portrait-upload,.gallery .shot img.portrait-upload{object-fit:contain;background:var(--panel)}@media(max-width:760px){.event{grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}.event .date{grid-column:1}.event b{overflow-wrap:anywhere}.event .go{width:40px;height:40px}.gallery-count-1 .shot{height:285px}.gallery-count-2{grid-template-columns:1fr 1fr;grid-template-rows:190px}}'
  ].join('');
  let html='<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="'+esc(name+' 公式サイト')+'"><title>'+esc(name)+' | OFFICIAL WEBSITE</title><style>'+style+customCSS+'</style></head>'+
- '<body data-theme="'+theme+'"><header><div class="wrap head"><a class="brand" href="#top">'+brand+'</a><nav class="nav">'+nav.map(x=>'<a href="'+x[1]+'">'+esc(x[0])+'</a>').join('')+'</nav></div></header>'+
- '<main id="top"><section class="hero"><div class="wrap hero-grid"><div><div class="kicker">OFFICIAL WEBSITE</div><h1>'+esc(name)+'</h1><p>'+esc(str(latest.hero_message||topCopy||'ライブ情報や写真、最新のお知らせをお届けします。'))+'</p>'+action+'</div>'+hero+'</div></section>'+
+ '<body data-theme="'+theme+'"><header><div class="wrap head"><a class="brand" href="#top">'+brand+'</a><nav class="nav" aria-label="メインナビゲーション">'+nav.map(x=>'<a href="'+x[1]+'">'+esc(x[0])+'</a>').join('')+'</nav></div></header>'+
+ '<main id="top"><section class="hero"><div class="wrap hero-grid"><div><div class="kicker">OFFICIAL WEBSITE</div><h1>'+esc(name)+'</h1>'+((latest.hero_message||topCopy||fallbackCopy)?'<p>'+esc(str(latest.hero_message||topCopy||fallbackCopy))+'</p>':'')+action+'</div>'+hero+'</div></section>'+
  sections.join('')+'</main><footer><div class="wrap">'+(bottomCopy?'<p class="customer-footer-note">'+esc(bottomCopy)+'</p>':'')+'&copy; '+new Date().getUTCFullYear()+' '+esc(name)+'</div></footer>'+
  '<script>(function(){document.querySelectorAll(".photo-live img,.gallery .shot img").forEach(function(img){function fit(){if(img.naturalWidth&&img.naturalHeight&&img.naturalHeight/img.naturalWidth>1.4){img.classList.add("portrait-upload");}}if(img.complete)fit();else img.addEventListener("load",fit,{once:true});});})();</script></body></html>';
  // Apply content-only revisions inside visible text nodes. Never rewrite the fixed CSS.

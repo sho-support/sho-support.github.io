@@ -10,7 +10,12 @@ export function commercialPolicy(){return {
  data:'制作に必要な情報を指定事業者へ委託し、法定保存が必要な記録を除き保存期間後に削除します。',
  backup:'暗号化した別保管先への定期保存と復元確認を行います。復旧時間と全損失ゼロは保証しません。',
  support:'公式LINEで受け付け、受付から2営業日以内に一次回答。夜間の常時監視は含みません。',
- update_billing:'初回適用期間は公開日から1か月。月8回は日本時間の暦月単位。継続時は事前に別途申込みと入金を確認します。'}
+ update_billing:'初回の有料更新は公開日から1か月分で、期間内の通常更新は8回までです。未使用回数の繰越はありません。継続時は事前に別途申込みと入金を確認し、自動継続・自動課金しません。'}
 };}
 export const quoteDeadline=()=>new Date(Date.now()+7*86400000).toISOString().slice(0,10);
-export const quoteInput=(amount=15000)=>({final_amount:amount,public_domain:'free',quote_note:'',delivery_terms:'1サイトを制作。入金と全素材の受領から14日以内に初回案を提示します。',payment_deadline:quoteDeadline()});
+export const quoteInput=(amount=15000)=>({final_amount:amount,public_domain:'free',quote_note:'',delivery_terms:'1サイトを制作し、確認後に納品します。',delivery_days:14,payment_deadline:quoteDeadline()});
+export const jstToday=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+export const paidInput=(amount,method='line_download')=>({
+ received_on:jstToday(),received_amount:amount,notice_method:method,
+ ...(method==='line_download'?{notice_consent_reference:'試験用LINE返信・電子交付方法に別途同意'}:{})
+});

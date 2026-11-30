@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {stageRelease} from '../src/release-publisher.mjs';
 import {edgeHarness,postgrestFixture} from './helpers/edge-harness.mjs';
-import {commercialPolicy,quoteInput} from './helpers/commercial-fixture.mjs';
+import {commercialPolicy,paidInput,quoteInput} from './helpers/commercial-fixture.mjs';
 import {resourceDatabase} from './helpers/resource-db.mjs';
+import {deliveryBoundaries,deliveryMaterials} from './helpers/delivery-fixture.mjs';
 
 const ADMIN='11111111-1111-4111-8111-111111111111',CUSTOMER='22222222-2222-4222-8222-222222222222',STRANGER='33333333-3333-4333-8333-333333333333';
 const DOMAIN='routes.example';
@@ -36,9 +38,13 @@ test('actual order, signed LINE receipt, review and publication handlers share o
   await sql.exec(await readFile(new URL('./fixtures/hosting-base.sql',import.meta.url),'utf8'));
   await sql.exec("alter table public.website_orders add column custom_domain boolean, add column custom_domain_note text, add column extra_request text, add column request_hash text, add column line_link_token_hash text, add column line_linked_at timestamptz, add column created_at timestamptz not null default now()");
   await sql.exec("alter table public.website_intakes add column last_saved_at timestamptz, add column submitted_at timestamptz");
+  await sql.exec("alter table public.website_jobs add column created_at timestamptz not null default now(), add column started_at timestamptz, add column error_message text");
   await sql.exec("create table public.website_profiles(site_id text primary key references public.website_sites(site_id),industry text,summary text,preferences jsonb,decisions jsonb); grant select,insert,update on public.website_profiles to service_role;");
+  await sql.exec(await readFile(new URL('./fixtures/resource-storage.sql',import.meta.url),'utf8'));
   await sql.exec(await readFile(new URL('../../supabase/migrations/20261112053755_website_cloudflare_publication_protocol.sql',import.meta.url),'utf8'));
+  await sql.exec(await readFile(new URL('../../supabase/migrations/20261112123022_website_resource_guardrails.sql',import.meta.url),'utf8'));
   await sql.exec(await readFile(new URL('../../supabase/migrations/20261112170006_website_commercial_quote_protocol.sql',import.meta.url),'utf8'));
+  await sql.exec("update public.website_resource_limits set ai_enabled=true,pricing_checked_on=(clock_timestamp() at time zone 'UTC')::date");
   await sql.exec('set role service_role');
   await sql.query("insert into public.website_settings(key,value) values('commercial_policy',$1),('bank_transfer',$2),('bank_transfer_test',$3)",[
     JSON.stringify(commercialPolicy()),
@@ -46,13 +52,8 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     JSON.stringify({message:'テスト銀行 普通0000000',is_test:true,order_codes:['9000001001']})
   ]);
   const admin=postgrestFixture(sql),raw=await runtime.getR2Bucket('SITES');
-  admin.storage={from(bucket){
-    assert.equal(bucket,'website-intake-files');
-    return {async info(path){
-      assert.match(path,/^\d{4}\/secure-intake\/top_photos\/fixture\.png$/);
-      return {data:{size:68,contentType:'image/png'},error:null};
-    }};
-  }};
+  const deliveryFixture=await deliveryBoundaries();
+  admin.storage=deliveryFixture.storage;
   const env={WEBSITE_CUSTOMER_HOSTING:'cloudflare-r2',CUSTOMER_BASE_DOMAIN:DOMAIN,CUSTOMER_HOSTING_DOMAIN_READY:DOMAIN,
     SUPABASE_URL:'https://fixtureproject.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'synthetic-not-a-real-key',LINE_OWNER_USER_ID:'U_FAKE_OWNER'};
   const users={admin:{id:ADMIN},customer:{id:CUSTOMER},stranger:{id:STRANGER}};
@@ -64,6 +65,9 @@ test('actual order, signed LINE receipt, review and publication handlers share o
   const api=await edgeHarness({slug:'website-api/index.ts',admin,bucket:raw,users,env,
     roleResolver:authorization.module.namespace.siteRole});
   const preview=await edgeHarness({slug:'website-preview/index.ts',admin,bucket:raw,users,env});
+  const worker=await edgeHarness({slug:'website-worker/index.ts',admin,bucket:raw,legacyHelper:true,
+    env:{...env,GITHUB_PAGES_TOKEN:'synthetic-qa-source',OPENAI_API_KEY:'synthetic-qa-model'},
+    fetcher:deliveryFixture.fetcher});
   const lineSecret='synthetic-line-signing-secret',lineReplies=[];
   const webhook=await edgeHarness({
     slug:'website-line-webhook/index.ts',admin,
@@ -91,34 +95,34 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     const response=await h.handler(new Request('https://fixtureproject.supabase.co/functions/v1/'+h.slug,{method:'POST',headers:{'content-type':'application/json',origin:SALES_ORIGIN,...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)}));
     return {status:response.status,body:await response.json()};
   };
-  async function order(n,plan){
-    const amount=plan==='one'?15000:plan==='semi'?22000:30000;
+  async function order(n,plan,{paidUpdate=false}={}){
+    const amount=plan==='one'?(paidUpdate?22000:15000):plan==='semi'?22000:30000;
     orderNumber=Number(n);
     const receipt=await intake.handler(new Request('https://fixtureproject.supabase.co/functions/v1/website-order-api',{
       method:'POST',headers:{'content-type':'application/json',origin:SALES_ORIGIN},body:JSON.stringify({
-        plan,update_plan:plan==='one'?'none':'free3',template_style:plan==='semi'?'rock':null,
+        plan,update_plan:plan==='one'?(paidUpdate?'unlimited':'none'):'free3',template_style:plan==='semi'?'rock':null,
         hosting_offer_version:'hosting-20261113',hosting_offer_acknowledged:true
       })
     }));
     assert.equal(receipt.status,201);
     const {order:created}=await receipt.json(),code=created.order_code;
     assert.equal(code,n);
-    assert.equal(created.amount_from,amount);
+    assert.equal(created.amount_from,paidUpdate?15000:amount);
     const lineUser='U_FAKE_'+n;
     const message='注文ID: '+code+'\n連携コード: '+created.link_token;
     assert.match(created.link_token,/^[a-f0-9]{40}$/);
     assert.equal((await receiveLine(message,lineUser,false)).status,401);
     assert.equal((await sql.query('select status from public.website_orders where order_code=$1',[code])).rows[0].status,'pending_line');
     assert.equal((await receiveLine(message,lineUser)).status,200);
-    assert.match(lineReplies.at(-1),/ご注文を受け付けました/);
+    assert.match(lineReplies.at(-1),/見積り依頼を受け付けました/);
     assert.doesNotMatch(lineReplies.at(-1),/テスト銀行|0000000/);
     const linked=(await sql.query('select status,line_user_id from public.website_orders where order_code=$1',[code])).rows[0];
     assert.deepEqual(linked,{status:'pending_payment',line_user_id:lineUser});
     assert.equal((await receiveLine(message,'U_FAKE_9999')).status,200);
     assert.match(lineReplies.at(-1),/別のLINEアカウント/);
-    const quote=await send(access,{action:'admin_send_final_quote',order_code:code,...quoteInput(amount)},'admin');assert.equal(quote.status,200,JSON.stringify(quote.body));
+    const quote=await send(access,{action:'admin_send_final_quote',order_code:code,...quoteInput(paidUpdate?15000:amount)},'admin');assert.equal(quote.status,200,JSON.stringify(quote.body));
     const accepted=await send(access,{action:'admin_record_contract_acceptance',order_code:code,quote_fingerprint:quote.body.quote_fingerprint,acceptance_reference:'架空LINE同意返信・日時確認済み'},'admin');assert.equal(accepted.status,200);
-    const r=await send(access,{action:'admin_activate_order',order_code:code},'admin');assert.equal(r.status,200);assert.equal(r.body.site_id,n);
+    const r=await send(access,{action:'admin_activate_order',order_code:code,...paidInput(amount)},'admin');assert.equal(r.status,200);assert.equal(r.body.site_id,n);
     const intakeUrl=new URL(access.messages.at(-1).text.split('\n').at(-1));
     assert.equal(intakeUrl.origin,SALES_ORIGIN);
     assert.equal(intakeUrl.pathname,'/website-intake.html');
@@ -129,8 +133,18 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     assert.equal(sentAgain.origin,SALES_ORIGIN);
     assert.equal(sentAgain.pathname,'/website-intake.html');
     assert.notEqual(sentAgain.searchParams.get('key'),intakeUrl.searchParams.get('key'));
-    const materials={fields:{site_name:'架空の制作受付'},checks:{rights:['確認'],privacy:['確認']},
-      files:{top_photos:[{path:n+'/secure-intake/top_photos/fixture.png',name:'fixture.png'}]}};
+    const notice=await send(access,{action:'load',site_id:n,key:sentAgain.searchParams.get('key')});
+    assert.equal(notice.status,200);
+    assert.match(notice.body.payment_notice,/受領・受注承諾通知書/);
+    assert.ok(notice.body.payment_notice.includes(amount.toLocaleString('ja-JP')+'円'));
+    const fixture=deliveryMaterials[plan];
+    const materials={fields:{site_name:fixture.name,contact_email:'private-contact@example.test',
+       ...(plan==='semi'?{youtube:'https://youtu.be/abcdefghijk',image_text:'トップに「北風に響く、音の夜。」と表示'}:{})},
+      checks:{rights:['確認'],privacy:['確認'],live_announcement:['yes']},
+      contacts:[{type:'メール',value:'stage@example.test',label:'出演のお問い合わせ'}],
+      lives:[{date:'2099-04-06',name:'春の公演',venue:'風のホール'},{date:'2020-10-24',name:'秋の公演',venue:'風のホール'}],
+      files:{top_photos:[{path:n+'/secure-intake/top_photos/fixture.webp',name:'fixture.webp'}],
+        ...(fixture.photos.includes('gallery.webp')?{gallery_photos:[{path:n+'/secure-intake/gallery_photos/gallery.webp',name:'gallery.webp'}]}:{})}};
     const submit={action:'submit_intake',site_id:n,key:sentAgain.searchParams.get('key'),payload:materials};
     assert.equal((await send(access,{...submit,key:intakeUrl.searchParams.get('key')})).status,403);
     const intakeResponse=await send(access,submit);
@@ -138,9 +152,51 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     assert.equal((await send(access,submit)).status,409);
     const {rows:[draft]}=await sql.query('select payload from public.website_intakes where site_id=$1',[n]);
     assert.equal(draft.payload.fields.build_plan,plan);
-    assert.equal(draft.payload.files.top_photos[0].size,68);
+    assert.equal(draft.payload.files.top_photos[0].size,deliveryFixture.photoSize);
     await sql.query('insert into public.website_site_users(site_id,user_id,role) values($1,$2,$3)',[n,CUSTOMER,'owner']);
     return n;
+  }
+  async function produce(n,plan){
+    const envKey=env.SUPABASE_SERVICE_ROLE_KEY;
+    const run=token=>worker.handler(new Request(env.SUPABASE_URL+'/functions/v1/website-worker',{
+      method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({site_id:n})
+    }));
+    assert.equal((await run('unauthorized')).status,403);
+    const aiCalls=deliveryFixture.ai.length;
+    const dispatches=deliveryFixture.jobDispatches.length;
+    for(let attempt=0;attempt<7;attempt++){
+      assert.equal((await run(envKey)).status,202);
+      await worker.background.at(-1);
+      const {rows:[job]}=await sql.query("select status,payload,error_message from public.website_jobs where site_id=$1 and kind='initial_create'",[n]);
+      if(job.status==='queued')continue;
+      assert.equal(job.status,'sho_review',job.error_message||'Initial order is produced and checked');
+      assert.equal(deliveryFixture.ai.length-aiCalls,plan==='semi'?0:plan==='one'?1:4);
+      assert.equal(deliveryFixture.jobDispatches.length-dispatches,plan==='full'?4:0);
+      return job.payload.hosting.release_id;
+    }
+    assert.fail('Staged production did not finish within the fixture dispatch limit');
+  }
+  async function checkDelivery(url,n,release,plan){
+    const manifest=await(await raw.get(`sites/${n}/release-manifests/${release}.json`)).json();
+    assert.ok(manifest.files.some(f=>f.path==='assets/top_photos/fixture.webp'));
+    const pages=manifest.files.filter(({path})=>path.endsWith('.html'));
+    assert.equal(pages.length,plan==='full'?2:1);
+    for(const file of manifest.files){
+      const served=await runtime.dispatchFetch(new URL(file.path,url).href);
+      assert.equal(served.status,200,file.path);
+      assert.equal(served.headers.get('x-sho-release'),release);
+      const bytes=new Uint8Array(await served.arrayBuffer());
+      assert.equal(bytes.length,file.bytes);
+      if(file.path.endsWith('.html')){
+        const html=new TextDecoder().decode(bytes);
+        assert.doesNotMatch(html,/private-contact@example\.test|SHO WEB SUPPORT|frozen A/);
+      }
+      if(process.env.SHO_DELIVERY_FIXTURES_DIR){
+        const dest=join(process.env.SHO_DELIVERY_FIXTURES_DIR,plan,file.path);
+        await mkdir(dirname(dest),{recursive:true});
+        await writeFile(dest,bytes);
+      }
+    }
   }
   async function stage(n,title,kind='initial_create'){
     const id=crypto.randomUUID().replace(/-/g,'');
@@ -157,7 +213,8 @@ test('actual order, signed LINE receipt, review and publication handlers share o
   }
   const view=(id,key,path='index.html')=>preview.handler(new Request(`https://fixtureproject.supabase.co/functions/v1/website-preview?id=${id}&key=${key}&path=${encodeURIComponent(path)}`));
   for(const[i,plan]of['one','semi','full'].entries())await t.test(`${plan}: signed receipt through delivery, completed update, private state and restoration`,async()=>{
-    const n=await order(String(8100+i),plan),release=await stage(n,plan+' frozen A');
+    const n=await order(String(8100+i),plan,{paidUpdate:plan==='one'}),release=await produce(n,plan);
+    const originalName=deliveryMaterials[plan].name;
     assert.equal((await send(access,{action:'admin_publish_site',site_id:n,approved:true})).status,401);
     assert.equal((await send(api,{action:'admin_publish_site',site_id:n,approved:true},'customer')).status,403);
     assert.equal((await send(access,{action:'admin_publish_site',site_id:n},'admin')).status,409);
@@ -165,7 +222,7 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     assert.equal(new URL(review.body.review_url).origin,SALES_ORIGIN);
     assert.equal(new URL(review.body.review_url).searchParams.get('prod'),'1');
     const key=new URL(review.body.review_url).searchParams.get('key');
-    const first=await view(n,key);assert.equal(first.status,200);assert.match((await first.json()).html,/frozen A/);
+    const first=await view(n,key);assert.equal(first.status,200);assert.ok((await first.json()).html.includes(originalName));
     const publicBefore=await runtime.dispatchFetch('https://s'+n+'.'+DOMAIN+'/');assert.equal(publicBefore.status,404);
     assert.equal((await send(api,{action:'review_action',review_action:'approve',site_id:n},'stranger')).status,403);
     const approve=i===1?await send(api,{action:'review_action',review_action:'approve',site_id:n},'customer'):
@@ -176,20 +233,23 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     assert.equal(published.body.warning,undefined);
     const delivery=access.messages.find(({to,text})=>to==='U_FAKE_'+n&&text.includes('ホームページを公開しました。'));
     assert.ok(delivery?.text.includes(published.body.public_url),'The correct customer receives the delivery URL');
-    assert.match(await(await runtime.dispatchFetch('https://s'+n+'.'+DOMAIN+'/')).text(),/frozen A/);
+    assert.ok((await(await runtime.dispatchFetch(published.body.public_url)).text()).includes(originalName));
+    await checkDelivery(published.body.public_url,n,release,plan);
     assert.equal((await view(n,key)).status,403,'The private preview ends after publication');
     const loaded=await send(access,{action:'review_load',site_id:n,key});assert.equal(loaded.status,200);
     assert.equal(new URL(loaded.body.update_url).origin,SALES_ORIGIN);
     assert.equal(new URL(loaded.body.update_url).searchParams.get('key'),key);
     assert.equal((await sql.query('select customer_access_token_hash from public.website_orders where site_id=$1',[n])).rows[0].customer_access_token_hash,await hash(key));
     const updated=await send(access,{action:'update_status',site_id:n,key});assert.equal(updated.status,200);assert.equal(updated.body.analytics_available,false);
+    assert.equal(updated.body.paid_initial_update,plan==='one');
+    assert.ok(new Date(updated.body.site.update_free_until)>new Date());
     const noticeCount=access.messages.length;
     assert.equal((await send(access,{action:'admin_publish_site',site_id:n},'admin')).status,200);
     assert.equal(access.messages.length,noticeCount,'A duplicate publish does not send duplicate LINE messages');
     assert.equal((await send(api,{action:'admin_domain',site_id:n,custom_domain:'different.example'},'admin')).status,409);
     const change=await send(access,{action:'request_update',site_id:n,key,detail:'トップの見出しを更新してください。'});
     assert.equal(change.status,200,JSON.stringify(change.body));
-    assert.equal(change.body.category,plan==='one'?'free_adjustment_review':'free_monthly');
+    assert.equal(change.body.category,'free_monthly');
     const more=await send(access,{action:'request_update',site_id:n,key,detail:'別の更新の見積りをお願いします。'});
     assert.equal(more.status,200);
     const startUpdate={action:'admin_start_update',site_id:n,update_request_id:change.body.request_id};
@@ -197,7 +257,7 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     const started=await send(api,startUpdate,'admin');
     assert.equal(started.status,200,JSON.stringify(started.body));
     let updateRelease=await stage(n,plan+' frozen B','customer_update');
-    assert.match(await(await runtime.dispatchFetch(published.body.public_url)).text(),/frozen A/);
+    assert.ok((await(await runtime.dispatchFetch(published.body.public_url)).text()).includes(originalName));
     const reviewNext={action:'admin_transition',status:'customer_review',site_id:n};
     let nextReview=await send(api,reviewNext,'admin');
     assert.equal(nextReview.status,200);
@@ -225,7 +285,7 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     const restored=await send(api,{action:'admin_rollback_site',site_id:n,release_id:release},'admin');
     assert.equal(restored.status,200);
     assert.equal(restored.body.public_url,published.body.public_url);
-    assert.match(await(await runtime.dispatchFetch(published.body.public_url)).text(),/frozen A/);
+    assert.ok((await(await runtime.dispatchFetch(published.body.public_url)).text()).includes(originalName));
   });
   await t.test('a revision atomically revokes its review token and queues exactly one job',async()=>{
     const n=await order('8200','one');await stage(n,'Revision A');

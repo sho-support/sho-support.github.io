@@ -320,7 +320,8 @@ end $$;
 create function public.website_hosting_finalize(p_operation uuid,p_pointer jsonb,p_fenced boolean default false) returns jsonb
 language plpgsql security invoker set search_path='' as $$
 declare o public.website_hosting_operations%rowtype; h public.website_hosting_sites%rowtype;
-  v_status text; v_release text; v_nonce uuid; s public.website_sites%rowtype; v_plan text; v_job bigint;
+  v_status text; v_release text; v_nonce uuid; s public.website_sites%rowtype; v_job bigint;
+  v_update_months integer; v_update_until timestamptz;
 begin
   -- Same lock order as claim/approval/production triggers.
   select * into strict o from public.website_hosting_operations where operation_id=p_operation;
@@ -343,14 +344,20 @@ begin
     approved_release=case when p_fenced then approved_release else null end,updated_at=now() where site_id=o.site_id;
   if not p_fenced then
     select * into strict s from public.website_sites where site_id=o.site_id for update nowait;
-    select plan into strict v_plan from public.website_orders where order_code=h.order_code;
+    select case when plan in ('semi','full') then 3
+      when plan='one' and selections->'commercial_quote'->'snapshot'->>'update_initial_fee_jpy'='7000' then 1
+      else 0 end
+      into strict v_update_months from public.website_orders where order_code=h.order_code;
+    if v_update_months>0 then
+      v_update_until=((now() at time zone 'Asia/Tokyo')+make_interval(months=>v_update_months)) at time zone 'Asia/Tokyo';
+    end if;
     update public.website_sites set status=v_status,public_url=h.public_url,customer_approved=false,
       current_note=case o.kind when 'private' then 'サイトを一時非公開中。' when 'rollback' then '以前の正常な内容へ復元・公開済み。' else 'お客様の内容承認を確認して公開完了。' end,
       preview_url=case when v_status='live' then h.public_url else preview_url end,preview_branch=null,
       review_access_token_hash=null,preview_access_token_hash=null,
       published_at=case when v_status='live' then coalesce(published_at,now()) else published_at end,
       adjustment_free_until=case when v_status='live' then coalesce(adjustment_free_until,now()+interval '30 days') else adjustment_free_until end,
-      update_free_until=case when v_status='live' and v_plan in ('semi','full') then coalesce(update_free_until,now()+interval '3 months') else update_free_until end
+      update_free_until=case when v_status='live' then coalesce(update_free_until,v_update_until) else update_free_until end
       where site_id=o.site_id;
     if v_status='live' then
       update public.website_hosting_releases set published_at=coalesce(published_at,now()) where site_id=o.site_id and release_id=v_release;
@@ -359,7 +366,7 @@ begin
       update public.website_orders set
         customer_access_token_hash=case when o.kind='publish' then s.review_access_token_hash else customer_access_token_hash end,
         access_token_created_at=case when o.kind='publish' then now() else access_token_created_at end,
-        update_free_until=case when v_plan in ('semi','full') then coalesce(update_free_until,now()+interval '3 months') else update_free_until end
+        update_free_until=coalesce(update_free_until,v_update_until)
         where order_code=h.order_code;
       update public.website_jobs set status='done',finished_at=coalesce(finished_at,now()) where id=(
         select job_id from public.website_hosting_releases where site_id=o.site_id and release_id=v_release)

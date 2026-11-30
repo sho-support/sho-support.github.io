@@ -15,6 +15,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   assert.ok(html.includes('data-theme="'+theme+'"'),'selected '+theme+' must survive');
   assert.ok(html.includes('body[data-theme="'+theme+'"]'),'CSS for theme '+theme+' must exist');
   assert.ok(html.includes('assets/top_photos/hero.jpg')&&html.includes('assets/gallery_photos/gallery.jpg')&&html.includes('assets/logo_file/logo.png'));
+  assert.ok(html.includes('fetchpriority="high"')&&html.includes('YouTubeで開く'));
   assert.ok(html.includes('仙台ステージ')&&html.includes('ギター担当'));
   assert.ok(!html.includes('晴れた日の公園の雰囲気'),'mood instructions must not be public copy');
   assert.ok(!html.includes('SHO WEB SUPPORT'),'customer site must not promote platform');
@@ -34,6 +35,6 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  assert.ok(!escaped.includes('<img src=x onerror=alert(1)>'));
  assert.ok(!escaped.includes('javascript:alert(1)'));
  const empty=renderSemiTemplate({...ctx('cyber'),assets:[],intake:{payload:{fields:{site_name:'画像なし',template_style:'cyber',build_plan:'semi'},checks:{live_announcement:[]},lives:[],members:[]}}}).files[0].content;
- assert.ok(empty.includes('画像なし')&&!empty.includes('src="assets/'));
+ assert.ok(empty.includes('画像なし')&&!empty.includes('src="assets/')&&!empty.includes('ライブ情報'));
  console.log('SEMI TEMPLATE PASS: all 10 themes, customer image paths, fixed aesthetics, XSS links, optional logo and empty asset fallback');
 })().catch(e=>{console.error('SEMI TEMPLATE FAIL',e.stack);process.exitCode=1});

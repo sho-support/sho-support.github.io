@@ -10,6 +10,7 @@ on:
       - 'supabase/functions/_shared/customer-r2.*'
       - 'supabase/functions/_shared/hosting-*'
       - 'supabase/functions/_shared/commercial-*'
+      - 'supabase/functions/_shared/prepaid-notice.mjs'
       - 'supabase/functions/_shared/bank-transfer.mjs'
       - 'supabase/functions/_shared/line-receipt-test.mjs'
       - 'supabase/functions/_shared/stripe-renewal-sandbox.mjs'
@@ -40,6 +41,7 @@ on:
       - 'tests/website-hosting-ui.cjs'
       - 'tests/website-intake-materials.cjs'
       - 'tests/website-contract-ui.cjs'
+      - 'tests/website-delivery-ui.cjs'
       - 'admin/index.html'
       - 'admin/orders.html'
       - 'admin/sales-settings.html'
@@ -141,6 +143,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: customer-hosting-v2/package-lock.json
+      - run: npm ci --prefix customer-hosting-v2 --ignore-scripts --no-audit --no-fund
       - name: Install isolated browser test tools
         run: npm install --prefix /tmp/sho-browser-qa --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
       - name: Install Chromium
@@ -152,6 +157,7 @@ jobs:
         env:
           NODE_PATH: /tmp/sho-browser-qa/node_modules
           QA_SCREENSHOTS_DIR: /tmp/sho-browser-screenshots
+          SHO_DELIVERY_FIXTURES_DIR: /tmp/sho-delivery-fixtures
           QA_INLINE_SCREENSHOTS: 'true'
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/sho-sales-server.log 2>&1 &
@@ -164,6 +170,8 @@ jobs:
           node tests/website-contract-ui.cjs
           node tests/website-hosting-fees.cjs
           node tests/website-password-ui.cjs
+          node --experimental-vm-modules --test customer-hosting-v2/tests/hosting-routes.integration.mjs
+          node tests/website-delivery-ui.cjs
       - name: Keep rendered screenshots for visual inspection
         if: always()
         uses: actions/upload-artifact@v4

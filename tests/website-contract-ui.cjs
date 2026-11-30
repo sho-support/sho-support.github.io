@@ -16,11 +16,12 @@ const client=ready=>`
   if(body.action==='admin_commercial_policy_status')return{data:{ready:${ready},unpaid_cancellation_ready:${ready},version:'試験用・未公開',hosting:{initial_fee_jpy:0},reason:'販売条件が未承認です。送信できません。'}};
   if(body.action==='admin_resolve_free_url')return{data:{free_url:'https://s9100.contract.example/'}};
   if(body.action==='admin_send_final_quote'){
-   order.final_quote_sent_at='2026-11-13T01:00:00Z';order.final_amount=22000;order.quoted_production_amount=body.final_amount;order.final_public_domain='https://s9100.contract.example/';order.contract_state='sent';order.contract_fingerprint='a'.repeat(64);order.quote_request={production_amount:body.final_amount,public_domain:body.public_domain,quote_note:body.quote_note,delivery_terms:body.delivery_terms,payment_deadline:body.payment_deadline};
+   order.final_quote_sent_at='2026-11-13T01:00:00Z';order.final_amount=22000;order.quoted_production_amount=body.final_amount;order.final_public_domain='https://s9100.contract.example/';order.contract_state='sent';order.contract_fingerprint='a'.repeat(64);order.quote_request={production_amount:body.final_amount,public_domain:body.public_domain,quote_note:body.quote_note,delivery_terms:body.delivery_terms,delivery_days:body.delivery_days,payment_deadline:body.payment_deadline};
    return{data:{ok:true}};
   }
-  if(body.action==='admin_contract_detail')return{data:{contract:{state:order.contract_state,message:'保存済みの正式見積り・契約条件\\n初回合計22,000円\\n<script>window.__injected=true</script>'}}};
+  if(body.action==='admin_contract_detail')return{data:{payment_notice:order.status==='site_created'?{content:'試験用の電子通知書・実際の入金なし'}:null,contract:{state:order.contract_state,message:'保存済みの正式見積り・契約条件\\n初回合計22,000円\\n<script>window.__injected=true</script>'}}};
   if(body.action==='admin_record_contract_acceptance'){order.contract_state='accepted';order.contract_accepted_at='2026-11-13T01:02:00Z';return{data:{ok:true}};}
+  if(body.action==='admin_activate_order'){order.status='site_created';order.site_id='9100';return{data:{ok:true}};}
   if(body.action==='admin_cancel_unpaid_order'&&body.confirm_unpaid===true){order.status='cancelled';return{data:{ok:true}};}
   throw Error('Unexpected contract mock action '+body.action);
  }}};
@@ -39,7 +40,7 @@ const client=ready=>`
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept();});
     await page.goto(base+'admin/orders.html',{waitUntil:'domcontentloaded'});
     try{await page.locator('.order-card').waitFor({timeout:10000});}catch(e){throw Error('Contract UI failed to load; errors='+errors.join(';')+'; body='+(await page.locator('body').innerText()).slice(0,1800),{cause:e});}await page.locator('.order-card > summary').click();
-    check(await page.locator('[data-activate]').isDisabled(),'Activation requires recorded customer acceptance');
+    check(await page.locator('[data-activate]').count()===0,'Activation requires recorded customer acceptance');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal overflow at '+width);
     check(await page.locator('header .back').evaluateAll(els=>els.every(e=>e.getBoundingClientRect().width>=e.textContent.trim().length*7)),'Navigation links keep enough width to remain readable');
     if(!ready){
@@ -47,15 +48,17 @@ const client=ready=>`
      check((await page.locator('#commercialStatus').innerText()).includes('未承認'),'Blocked reason is visible');
      check(await page.locator('[data-cancel-unpaid]').count()===0,'An older backend does not offer cancellation');
     }else{
-     await page.locator('[data-quote]').click();check(dialogs.some(x=>x.includes('提供時期')),'Missing delivery date/terms is explained');
+     await page.locator('[data-quote]').click();check(dialogs.some(x=>x.includes('納品までの日数')),'Missing delivery date/terms is explained');
      await page.locator('[data-delivery-terms]').fill('1サイト・1ページを制作。全素材受領と入金確認から14日以内に初回案を提出します。');
+     await page.locator('[data-delivery-days]').fill('14');
      await page.locator('[data-payment-deadline]').fill('2026-11-20');
      await page.locator('[data-quote]').click();
      await page.waitForFunction(()=>document.querySelector('[data-quote]')?.disabled&&document.querySelector('[data-contract]'));
      check(dialogs.some(x=>x.includes('22,000円（税込')),'Operator confirms the exact itemized initial total');
-     check(await page.locator('[data-activate]').isDisabled(),'Sent quote alone does not enable activation');
+     check(await page.locator('[data-activate]').count()===0,'Sent quote alone does not enable activation');
      check(await page.locator('.order-card').evaluate(el=>el.open),'The active order stays expanded after saving the quotation');
      check(await page.locator('[data-delivery-terms]').inputValue()==='1サイト・1ページを制作。全素材受領と入金確認から14日以内に初回案を提出します。','Frozen delivery terms remain visible');
+     check(await page.locator('[data-delivery-days]').inputValue()==='14','Frozen delivery days remain visible');
      check(await page.locator('[data-final-amount]').isDisabled(),'Sent quotation values cannot be edited in the form');
      const fold=page.locator('.mini-fold').filter({has:page.locator('[data-contract]')});await fold.locator('summary').click();
      await page.locator('[data-contract]').click();await page.waitForFunction(()=>document.querySelector('[data-contract-text]').textContent.includes('保存済み'));
@@ -74,12 +77,35 @@ const client=ready=>`
      check(calls.filter(x=>x.action==='admin_record_contract_acceptance').length===1,'One exact acceptance is recorded');
      check(calls.find(x=>x.action==='admin_record_contract_acceptance').quote_fingerprint==='a'.repeat(64),'Acknowledgement is bound to the frozen quote hash');
      check(!calls.some(x=>x.action==='admin_activate_order'),'Recording acceptance does not itself confirm bank payment');
-     await page.locator('[data-cancel-unpaid]').click();
-     await page.locator('.order-card[data-stage="cancelled"]').waitFor();
-     check(dialogs.some(x=>x.includes('着金がないことを確認')),'Cancellation asks the administrator to check that no funds arrived');
-     check(await page.locator('[data-quote],[data-activate],[data-accept-contract],[data-cancel-unpaid]').count()===0,'A cancelled order has no sales actions');
-     check(await page.locator('[data-contract]').count()===1,'The old quotation remains available to review');
-     check(await page.evaluate(()=>window.__contractCalls.filter(x=>x.action==='admin_cancel_unpaid_order'&&x.confirm_unpaid===true).length===1),'One cancellation confirmation is sent');
+     const deposit=page.locator('[data-activate]');
+     await deposit.click();
+     check(dialogs.some(x=>x.includes('実際の入金日と受領額')),'The actual receipt date and amount are required');
+     await page.locator('[data-received-on]').fill('2026-11-14');
+     await page.locator('[data-received-amount]').fill('21999');
+     await deposit.click();
+     check(dialogs.some(x=>x.includes('見積りの合計が一致しません')),'The operator cannot confirm an incorrect received total');
+     await page.locator('[data-received-amount]').fill('22000');
+     await page.locator('[data-notice-method]').selectOption('line_download');
+     await deposit.click();
+     check(dialogs.some(x=>x.includes('電子交付を別途承諾')),'Digital delivery requires its own consent');
+     if(width===390){
+      await page.locator('[data-notice-reference]').fill('試験のみ：電子交付の方法への同意返信');
+      await deposit.click();
+      const saveNotice=page.locator('[data-download-payment]');
+      await saveNotice.waitFor();
+      const file=page.waitForEvent('download');
+      await saveNotice.click();
+      check((await file).suggestedFilename()==='SHO-受領・承諾通知書.txt','An actual receipt file can be saved from an activated order');
+      const recorded=await page.evaluate(()=>window.__contractCalls.find(x=>x.action==='admin_activate_order'));
+      check(recorded.received_amount===22000&&recorded.received_on==='2026-11-14'&&recorded.notice_method==='line_download','The operator submits the actual deposit and selected method together');
+     }else{
+      await page.locator('[data-cancel-unpaid]').click();
+      await page.locator('.order-card[data-stage="cancelled"]').waitFor();
+      check(dialogs.some(x=>x.includes('着金がないことを確認')),'Cancellation asks the administrator to check that no funds arrived');
+      check(await page.locator('[data-quote],[data-activate],[data-accept-contract],[data-cancel-unpaid]').count()===0,'A cancelled order has no sales actions');
+      check(await page.locator('[data-contract]').count()===1,'The old quotation remains available to review');
+      check(await page.evaluate(()=>window.__contractCalls.filter(x=>x.action==='admin_cancel_unpaid_order'&&x.confirm_unpaid===true).length===1),'One cancellation confirmation is sent');
+     }
     }
     check(errors.length===0,'No page JavaScript errors: '+errors.join(','));check(external.length===0,'All requests stay inside the mock');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Expanded contract controls fit at '+width);

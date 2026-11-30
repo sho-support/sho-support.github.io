@@ -110,12 +110,60 @@ begin
  return jsonb_build_object('already_cancelled',false);
 end $$;
 
+create function public.website_hosting_confirm_prepaid(
+  p_actor uuid,p_order text,p_key_hash text,p_received_on date,p_received_amount integer,
+  p_method text,p_consent_reference text
+) returns jsonb
+language plpgsql security invoker set search_path='' as $$
+declare o public.website_orders%rowtype; quote jsonb; receipt jsonb;
+begin
+  perform public.website_hosting_require_admin(p_actor);
+  select * into strict o from public.website_orders where order_code=p_order for update;
+  quote=o.selections->'commercial_quote';
+  if o.status='site_created' then
+    receipt=o.selections->'prepaid_notice';
+    if receipt is not null and (
+      receipt->>'received_on' is distinct from p_received_on::text
+      or receipt->>'received_amount_jpy' is distinct from p_received_amount::text
+      or receipt->>'method' is distinct from p_method
+      or receipt->>'consent_reference' is distinct from trim(p_consent_reference)
+    ) then raise exception '保存済みの入金記録と一致しません。'; end if;
+    return jsonb_build_object('site_id',o.site_id,'already_active',true);
+  end if;
+  if o.status<>'pending_payment' or quote->>'state' is distinct from 'accepted' then
+    raise exception '先に正式見積りに対する同意を確認してください。';
+  end if;
+  if p_received_on is null or p_received_on>(now() at time zone 'Asia/Tokyo')::date
+     or p_received_on<((quote->>'sent_at')::timestamptz at time zone 'Asia/Tokyo')::date
+     or p_received_on>(quote->'snapshot'->>'payment_deadline')::date then
+    raise exception '入金日が見積りの有効期間外です。実際の着金とお客様への案内を確認してください。';
+  end if;
+  if p_received_amount is null or p_received_amount<1
+     or p_received_amount is distinct from (quote->'snapshot'->>'initial_total_jpy')::integer then
+    raise exception '実入金額が見積りの合計と一致しません。確認が済むまで着手しません。';
+  end if;
+  if not coalesce((p_method='paper' and nullif(trim(p_consent_reference),'') is null)
+     or (p_method='line_download' and length(trim(p_consent_reference)) between 8 and 240
+         and p_consent_reference !~ '[[:cntrl:]]'),false) then
+    raise exception '交付方法と電子交付への同意記録を確認してください。';
+  end if;
+  receipt=jsonb_build_object('received_on',p_received_on,'received_amount_jpy',p_received_amount,
+    'method',p_method,'consent_reference',coalesce(trim(p_consent_reference),''),
+    'recorded_at',now(),'recorded_by',p_actor);
+  update public.website_orders set selections=selections||jsonb_build_object('prepaid_notice',receipt)
+    where order_code=p_order;
+  return public.website_hosting_activate_order(p_actor,p_order,p_key_hash);
+end $$;
+
 create function public.website_hosting_require_accepted_contract() returns trigger
 language plpgsql security invoker set search_path='' as $$
 declare before_quote jsonb; after_quote jsonb; mutable text[]=array['state','sent_at','accepted_at','accepted_by','acceptance_reference','acceptance_method'];
 begin
  if old.status='cancelled' and new is distinct from old then
   raise exception 'Cancelled orders cannot be reactivated or edited';
+ end if;
+ if old.selections ? 'prepaid_notice' and new.selections->'prepaid_notice' is distinct from old.selections->'prepaid_notice' then
+  raise exception 'An existing prepayment record cannot be replaced';
  end if;
  before_quote=old.selections->'commercial_quote';after_quote=new.selections->'commercial_quote';
  if before_quote is not null then
@@ -145,13 +193,18 @@ begin
    raise exception 'Record acceptance of the exact frozen contract before confirming payment and creating a site';
   end if;
  end if;
+ if new.status='site_created' and old.status is distinct from new.status
+    and after_quote->'snapshot'->>'prepaid_notice_version'='1'
+    and not (new.selections ? 'prepaid_notice') then
+   raise exception 'Record the received payment and notice method before activating this order';
+ end if;
  return new;
 end $$;
 create trigger website_hosting_contract_before_activation before update on public.website_orders
  for each row execute function public.website_hosting_require_accepted_contract();
 revoke all on function public.website_hosting_claim_quote(uuid,text,jsonb,text,text),public.website_hosting_complete_quote(uuid,text,text),
  public.website_hosting_accept_contract(uuid,text,text,text),public.website_hosting_cancel_unpaid_order(uuid,text),
- public.website_hosting_require_accepted_contract() from public,anon,authenticated;
+ public.website_hosting_require_accepted_contract(),public.website_hosting_confirm_prepaid(uuid,text,text,date,integer,text,text) from public,anon,authenticated;
 grant execute on function public.website_hosting_claim_quote(uuid,text,jsonb,text,text),public.website_hosting_complete_quote(uuid,text,text),
  public.website_hosting_accept_contract(uuid,text,text,text),public.website_hosting_cancel_unpaid_order(uuid,text),
- public.website_hosting_require_accepted_contract() to service_role;
+ public.website_hosting_require_accepted_contract(),public.website_hosting_confirm_prepaid(uuid,text,text,date,integer,text,text) to service_role;
