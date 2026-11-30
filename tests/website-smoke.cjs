@@ -146,6 +146,11 @@ async function checkLiveArchive(browser) {
    check(updateBorders.every(c=>c===updateBorders[0]),'Update plan border colors equal on initial load');
    check(await page.locator('.hero .actions a').count()===2,'Hero has exactly two CTAs');
    check(await page.locator('.site-shot[href="index.html"]').count()===1,'Guns preview is clickable');
+   const fillsPreview=await page.locator('.site-shot').evaluate(el=>{
+    const frame=el.querySelector('iframe').getBoundingClientRect();
+    return Math.abs(frame.width-el.clientWidth)<=1 && Math.abs(frame.height-el.clientHeight)<=1;
+   });
+   check(fillsPreview,'Featured work fills its preview at '+width+'px');
    await plans.nth(1).locator('summary').click();
    check(await plans.nth(1).evaluate(el=>el.open),'Semi order plan opens');
    await plans.nth(1).locator('.close-plan').click();
