@@ -10,7 +10,7 @@
 - 11月26日候補は、7関数・依存38ファイル・3migrationと、切替前へ戻す37ファイルを固定した。11月20日候補から復元の販売条件と所有者向けのお知らせに関わる4ファイルを更新した。追加の `website-line-webhook` は、取り消し後に同じ注文IDのLINE受付で注文を再開させないために含める。切替前の7関数の版・JWT設定・配備bundleのハッシュを実環境と照合した。[隔離DB・画面の検証](https://github.com/sho-support/sho-support.github.io/actions/runs/44672871412)・[隔離LINEの検証](https://github.com/sho-support/sho-support.github.io/actions/runs/44672871499)
 - [release-candidate.json](../sales-hosting/release-candidate.json) に、コミット `c3c3af8114773a22b3f4d442dc0888908d02ee1e` の6関数・依存を含む37ファイル・3migrationのSHAを記録。候補はローカルの全該当ファイルをGitHubの同一コミットと照合したもの。接続テストの分離修正後、現行のcustomer-accessはv55となったため、その配備SHAも候補manifestの切替前照合へ更新。過去のプレビュー配備を本番切替済みと扱わない。
 - JWT設定は `website-api` と `website-worker` がtrue、`website-customer-access`、`website-order-api`、`website-preview`、`website-sales-setup`、`website-line-webhook` がfalse。本人・管理者の確認やLINEの署名確認は担当する関数内で行う。
-- 販売画面の確認先は [販売プレビュー](https://sho-web-support-preview.zodiac-suu.workers.dev)。11月20日の管理画面・無料試作・合意済みの契約文面の配備元と版は、[販売プレビューの配備記録](../sales-hosting/preview-deployment.json)を参照。静的60項目、5 APIの事前通信と認証・入力拒否、署名なしWebhookの401を確認した。[実環境の配備検証](https://github.com/sho-support/sho-support.github.io/actions/runs/44677238024)
+- 販売画面の確認先は [販売プレビュー](https://sho-web-support-preview.zodiac-suu.workers.dev)。11月30日にトップの制作事例を枠いっぱいに表示する修正を反映した。6画面幅で表示を確認し、管理画面・無料試作・販売条件を含め、実配信の静的63項目、5 APIの事前通信と認証・入力拒否、署名なしWebhookの401を確認した。[販売プレビューの配備記録](../sales-hosting/preview-deployment.json)・[実環境の配備検証](https://github.com/sho-support/sho-support.github.io/actions/runs/46415735435)
 
 ## 11月30日の切替前確認（JST）
 
