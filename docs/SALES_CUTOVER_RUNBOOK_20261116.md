@@ -6,10 +6,18 @@
 
 ## 固定した候補
 
+- `node sales-hosting/prepare-production-cutover.mjs` で、固定したコミットから各ファイルのハッシュ、配備入口、復旧先のファイル構成、DB変更の順番を照合できる。新規の出力先パスを1つ渡すと、配備・復旧・DB変更に使う内容をローカルのJSONにまとめる。このコマンドは実環境へ接続しない。
 - 11月26日候補は、7関数・依存38ファイル・3migrationと、切替前へ戻す37ファイルを固定した。11月20日候補から復元の販売条件と所有者向けのお知らせに関わる4ファイルを更新した。追加の `website-line-webhook` は、取り消し後に同じ注文IDのLINE受付で注文を再開させないために含める。切替前の7関数の版・JWT設定・配備bundleのハッシュを実環境と照合した。[隔離DB・画面の検証](https://github.com/sho-support/sho-support.github.io/actions/runs/44672871412)・[隔離LINEの検証](https://github.com/sho-support/sho-support.github.io/actions/runs/44672871499)
 - [release-candidate.json](../sales-hosting/release-candidate.json) に、コミット `c3c3af8114773a22b3f4d442dc0888908d02ee1e` の6関数・依存を含む37ファイル・3migrationのSHAを記録。候補はローカルの全該当ファイルをGitHubの同一コミットと照合したもの。接続テストの分離修正後、現行のcustomer-accessはv55となったため、その配備SHAも候補manifestの切替前照合へ更新。過去のプレビュー配備を本番切替済みと扱わない。
-- JWT設定は `website-api` と `website-worker` がtrue、`website-customer-access`、`website-order-api`、`website-preview`、`website-sales-setup` がfalse。falseの関数も内部の本人・管理者確認を維持する。
+- JWT設定は `website-api` と `website-worker` がtrue、`website-customer-access`、`website-order-api`、`website-preview`、`website-sales-setup`、`website-line-webhook` がfalse。本人・管理者の確認やLINEの署名確認は担当する関数内で行う。
 - 販売画面の確認先は [販売プレビュー](https://sho-web-support-preview.zodiac-suu.workers.dev)。11月20日の管理画面・無料試作・合意済みの契約文面の配備元と版は、[販売プレビューの配備記録](../sales-hosting/preview-deployment.json)を参照。静的60項目、5 APIの事前通信と認証・入力拒否、署名なしWebhookの401を確認した。[実環境の配備検証](https://github.com/sho-support/sho-support.github.io/actions/runs/44677238024)
+
+## 11月30日の切替前確認（JST）
+
+- 現行7関数の版・JWT設定・配備bundleのハッシュが11月26日候補の切替前記録に一致。実環境のHTTPSで5つのCORS事前通信と5つの認証・入力拒否を確認した。テスト振込先が設定済みで、正式口座・販売条件の承認・商用3migrationは未登録。正式注文・顧客サイト・制作ジョブは各0件だった。
+- Webサイト、Worker、公開処理、PostgreSQLの隔離テストは計244件合格。3プランの見積り、架空入金、公開、更新、復元を検証した。PostgreSQL 17.12で試験データを暗号化して保管し、別の空DBに戻して内容の一致と匿名アクセスの拒否、Storageの行単位アクセス制御を確認した。ローカルのPostgreSQLクライアントで検証する場合は `HOSTING_QA_DATABASE_URL` にループバックの `sho_hosting_qa` を、`HOSTING_QA_PG_BIN` に `pg_dump` と `pg_restore` のある絶対パスを指定する。
+- 配備候補7関数の型検査と、配備候補・復旧用の計14入口でオフラインの起動・応答確認が通った。稼働中の旧版を保全した `website-order-api` と `website-customer-access` には型検査の指摘があり、確認した動作は起動と試験リクエストへの応答。旧版はハッシュどおりに保全した。
+- 実際のメール配信、外部連携を含めた別環境への復旧、切替後の実サービスでの受注から納品までの試験は残っている。ローカルのAuthとSMTP接続、実環境の履歴は[保全と切替の記録](SALES_RECOVERY_AND_CUTOVER_20261119.md)を参照。
 
 ## 実行前に必要なこと
 
