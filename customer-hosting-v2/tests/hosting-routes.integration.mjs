@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {PGlite} from '@electric-sql/pglite';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {stageRelease} from '../src/release-publisher.mjs';
 import {edgeHarness,postgrestFixture} from './helpers/edge-harness.mjs';
 import {commercialPolicy,quoteInput} from './helpers/commercial-fixture.mjs';
+import {resourceDatabase} from './helpers/resource-db.mjs';
 
 const ADMIN='11111111-1111-4111-8111-111111111111',CUSTOMER='22222222-2222-4222-8222-222222222222',STRANGER='33333333-3333-4333-8333-333333333333';
 const DOMAIN='routes.example';
@@ -25,20 +26,25 @@ test('both canonical HTTP entrypoints reject receipt-only commercial actions bef
   assert.equal(h.messages.length,0);assert.equal(h.background.length,0);assert.equal(h.requests.length,0);
  }
 });
-test('actual Supabase HTTP handlers use the shared Cloudflare protocol',async t=>{
-  const sql=new PGlite();const runtime=new Miniflare(convertV4MiniflareOptions({
+test('actual order, signed LINE receipt, review and publication handlers share one customer journey',async t=>{
+  const sql=await resourceDatabase();t.after(()=>sql.close());
+  const runtime=new Miniflare(convertV4MiniflareOptions({
     modules:['../worker.mjs','../src/site-router.mjs'].map(path=>({type:'ESModule',path:fileURLToPath(new URL(path,import.meta.url))})),
     compatibilityDate:'2026-11-07',r2Buckets:{SITES:'routes-local-only'},bindings:{CUSTOMER_BASE_DOMAIN:DOMAIN}
   }));
-  t.after(async()=>{await runtime.dispose();await sql.close();});
+  t.after(()=>runtime.dispose());
   await sql.exec(await readFile(new URL('./fixtures/hosting-base.sql',import.meta.url),'utf8'));
-  await sql.exec("alter table public.website_orders add column custom_domain boolean, add column custom_domain_note text, add column extra_request text, add column request_hash text, add column line_link_token_hash text, add column created_at timestamptz not null default now()");
+  await sql.exec("alter table public.website_orders add column custom_domain boolean, add column custom_domain_note text, add column extra_request text, add column request_hash text, add column line_link_token_hash text, add column line_linked_at timestamptz, add column created_at timestamptz not null default now()");
   await sql.exec("alter table public.website_intakes add column last_saved_at timestamptz, add column submitted_at timestamptz");
   await sql.exec("create table public.website_profiles(site_id text primary key references public.website_sites(site_id),industry text,summary text,preferences jsonb,decisions jsonb); grant select,insert,update on public.website_profiles to service_role;");
   await sql.exec(await readFile(new URL('../../supabase/migrations/20261112053755_website_cloudflare_publication_protocol.sql',import.meta.url),'utf8'));
   await sql.exec(await readFile(new URL('../../supabase/migrations/20261112170006_website_commercial_quote_protocol.sql',import.meta.url),'utf8'));
   await sql.exec('set role service_role');
-  await sql.query("insert into public.website_settings(key,value) values('commercial_policy',$1),('bank_transfer',$2)",[JSON.stringify(commercialPolicy()),JSON.stringify({message:'架空の銀行・支店・口座・名義（実サービスへの通知はありません）'})]);
+  await sql.query("insert into public.website_settings(key,value) values('commercial_policy',$1),('bank_transfer',$2),('bank_transfer_test',$3)",[
+    JSON.stringify(commercialPolicy()),
+    JSON.stringify({message:'架空の銀行・支店・口座・名義（実サービスへの通知はありません）'}),
+    JSON.stringify({message:'テスト銀行 普通0000000',is_test:true,order_codes:['9000001001']})
+  ]);
   const admin=postgrestFixture(sql),raw=await runtime.getR2Bucket('SITES');
   admin.storage={from(bucket){
     assert.equal(bucket,'website-intake-files');
@@ -54,11 +60,35 @@ test('actual Supabase HTTP handlers use the shared Cloudflare protocol',async t=
   const intake=await edgeHarness({slug:'website-order-api/index.ts',users,env,
     admin:{...admin,rpc:(name,args)=>name==='next_website_order_number'?{data:orderNumber,error:null}:admin.rpc(name,args)}});
   const access=await edgeHarness({slug:'website-customer-access/index.ts',admin,bucket:raw,users,env});
-  const api=await edgeHarness({slug:'website-api/index.ts',admin,bucket:raw,users,env});
+  const authorization=await edgeHarness({slug:'_shared/website.ts',admin,legacyHelper:true});
+  const api=await edgeHarness({slug:'website-api/index.ts',admin,bucket:raw,users,env,
+    roleResolver:authorization.module.namespace.siteRole});
   const preview=await edgeHarness({slug:'website-preview/index.ts',admin,bucket:raw,users,env});
+  const lineSecret='synthetic-line-signing-secret',lineReplies=[];
+  const webhook=await edgeHarness({
+    slug:'website-line-webhook/index.ts',admin,
+    env:{...env,LINE_CHANNEL_SECRET:lineSecret,LINE_CHANNEL_ACCESS_TOKEN:'synthetic-line-token'},
+    async fetcher(url,options){
+      assert.equal(options.headers.Authorization,'Bearer synthetic-line-token');
+      if(/^https:\/\/api\.line\.me\/v2\/bot\/profile\/U_FAKE_\d+$/.test(url))return Response.json({displayName:'通し試験のお客様'});
+      assert.equal(url,'https://api.line.me/v2/bot/message/reply');
+      assert.equal(options.method,'POST');
+      lineReplies.push(...JSON.parse(options.body).messages.map(({text})=>text));
+      return Response.json({});
+    }
+  });
+  async function receiveLine(message,userId,validSignature=true){
+    const body=JSON.stringify({events:[{
+      type:'message',message:{type:'text',text:message},source:{type:'user',userId},replyToken:'synthetic-reply-token'
+    }]});
+    const signature=validSignature?createHmac('sha256',lineSecret).update(body).digest('base64'):'invalid';
+    return webhook.handler(new Request('https://fixtureproject.supabase.co/functions/v1/website-line-webhook',{
+      method:'POST',headers:{'x-line-signature':signature},body
+    }));
+  }
   const rpc=async(name,args)=>{const r=await admin.rpc('website_hosting_'+name,args);if(r.error)throw r.error;return r.data;};
   const send=async(h,body,token)=>{
-    const response=await h.handler(new Request('https://fixtureproject.supabase.co/functions/v1/'+h.slug,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)}));
+    const response=await h.handler(new Request('https://fixtureproject.supabase.co/functions/v1/'+h.slug,{method:'POST',headers:{'content-type':'application/json',origin:SALES_ORIGIN,...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)}));
     return {status:response.status,body:await response.json()};
   };
   async function order(n,plan){
@@ -74,9 +104,18 @@ test('actual Supabase HTTP handlers use the shared Cloudflare protocol',async t=
     const {order:created}=await receipt.json(),code=created.order_code;
     assert.equal(code,n);
     assert.equal(created.amount_from,amount);
-    // The signed LINE webhook has its own tests. Use its successful synthetic
-    // pairing state here to run the receipt-to-publication HTTP handlers.
-    await sql.query("update public.website_orders set status='pending_payment',line_user_id=$1 where order_code=$2",['U_FAKE_'+n,code]);
+    const lineUser='U_FAKE_'+n;
+    const message='注文ID: '+code+'\n連携コード: '+created.link_token;
+    assert.match(created.link_token,/^[a-f0-9]{40}$/);
+    assert.equal((await receiveLine(message,lineUser,false)).status,401);
+    assert.equal((await sql.query('select status from public.website_orders where order_code=$1',[code])).rows[0].status,'pending_line');
+    assert.equal((await receiveLine(message,lineUser)).status,200);
+    assert.match(lineReplies.at(-1),/ご注文を受け付けました/);
+    assert.doesNotMatch(lineReplies.at(-1),/テスト銀行|0000000/);
+    const linked=(await sql.query('select status,line_user_id from public.website_orders where order_code=$1',[code])).rows[0];
+    assert.deepEqual(linked,{status:'pending_payment',line_user_id:lineUser});
+    assert.equal((await receiveLine(message,'U_FAKE_9999')).status,200);
+    assert.match(lineReplies.at(-1),/別のLINEアカウント/);
     const quote=await send(access,{action:'admin_send_final_quote',order_code:code,...quoteInput(amount)},'admin');assert.equal(quote.status,200,JSON.stringify(quote.body));
     const accepted=await send(access,{action:'admin_record_contract_acceptance',order_code:code,quote_fingerprint:quote.body.quote_fingerprint,acceptance_reference:'架空LINE同意返信・日時確認済み'},'admin');assert.equal(accepted.status,200);
     const r=await send(access,{action:'admin_activate_order',order_code:code},'admin');assert.equal(r.status,200);assert.equal(r.body.site_id,n);
@@ -103,9 +142,13 @@ test('actual Supabase HTTP handlers use the shared Cloudflare protocol',async t=
     await sql.query('insert into public.website_site_users(site_id,user_id,role) values($1,$2,$3)',[n,CUSTOMER,'owner']);
     return n;
   }
-  async function stage(n,title){
+  async function stage(n,title,kind='initial_create'){
     const id=crypto.randomUUID().replace(/-/g,'');
-    const {rows:[job]}=await sql.query("update public.website_jobs set status='running' where site_id=$1 and kind='initial_create' and status='queued' returning id",[n]);
+    const {rows:[job]}=await sql.query("update public.website_jobs set status='running' where site_id=$1 and kind=$2 and status='queued' returning id,payload",[n,kind]);
+    assert.ok(job,'The production job was queued by the application');
+    if(job.payload?.update_request_id){
+      await sql.query("update public.website_update_requests set status='building' where site_id=$1 and id=$2",[n,job.payload.update_request_id]);
+    }
     await stageRelease({bucket:raw,siteId:n,releaseId:id,files:[{path:'index.html',content:page(title)}]});
     const m=await raw.get(`sites/${n}/release-manifests/${id}.json`);
     await sql.query("update public.website_sites set status='sho_review',repo_full_name=$1 where site_id=$2",['sho-support/site-'+n,n]);
@@ -113,7 +156,7 @@ test('actual Supabase HTTP handlers use the shared Cloudflare protocol',async t=
     await sql.query("update public.website_jobs set status='sho_review' where id=$1",[job.id]);return id;
   }
   const view=(id,key,path='index.html')=>preview.handler(new Request(`https://fixtureproject.supabase.co/functions/v1/website-preview?id=${id}&key=${key}&path=${encodeURIComponent(path)}`));
-  for(const[i,plan]of['one','semi','full'].entries())await t.test(`${plan}: atomic activation, admin review, both approval routes, publish, update link and private state`,async()=>{
+  for(const[i,plan]of['one','semi','full'].entries())await t.test(`${plan}: signed receipt through delivery, completed update, private state and restoration`,async()=>{
     const n=await order(String(8100+i),plan),release=await stage(n,plan+' frozen A');
     assert.equal((await send(access,{action:'admin_publish_site',site_id:n,approved:true})).status,401);
     assert.equal((await send(api,{action:'admin_publish_site',site_id:n,approved:true},'customer')).status,403);
@@ -130,6 +173,9 @@ test('actual Supabase HTTP handlers use the shared Cloudflare protocol',async t=
     assert.equal(approve.status,200);assert.equal(approve.body.release_id,release);
     assert.equal((await send(api,{action:'review_action',review_action:'publish',site_id:n},'customer')).status,403);
     const published=await send(access,{action:'admin_publish_site',site_id:n},'admin');assert.equal(published.status,200);assert.equal(published.body.status,'live');
+    assert.equal(published.body.warning,undefined);
+    const delivery=access.messages.find(({to,text})=>to==='U_FAKE_'+n&&text.includes('ホームページを公開しました。'));
+    assert.ok(delivery?.text.includes(published.body.public_url),'The correct customer receives the delivery URL');
     assert.match(await(await runtime.dispatchFetch('https://s'+n+'.'+DOMAIN+'/')).text(),/frozen A/);
     assert.equal((await view(n,key)).status,403,'The private preview ends after publication');
     const loaded=await send(access,{action:'review_load',site_id:n,key});assert.equal(loaded.status,200);
@@ -141,8 +187,45 @@ test('actual Supabase HTTP handlers use the shared Cloudflare protocol',async t=
     assert.equal((await send(access,{action:'admin_publish_site',site_id:n},'admin')).status,200);
     assert.equal(access.messages.length,noticeCount,'A duplicate publish does not send duplicate LINE messages');
     assert.equal((await send(api,{action:'admin_domain',site_id:n,custom_domain:'different.example'},'admin')).status,409);
+    const change=await send(access,{action:'request_update',site_id:n,key,detail:'トップの見出しを更新してください。'});
+    assert.equal(change.status,200,JSON.stringify(change.body));
+    assert.equal(change.body.category,plan==='one'?'free_adjustment_review':'free_monthly');
+    const more=await send(access,{action:'request_update',site_id:n,key,detail:'別の更新の見積りをお願いします。'});
+    assert.equal(more.status,200);
+    const startUpdate={action:'admin_start_update',site_id:n,update_request_id:change.body.request_id};
+    assert.equal((await send(api,startUpdate,'customer')).status,403);
+    const started=await send(api,startUpdate,'admin');
+    assert.equal(started.status,200,JSON.stringify(started.body));
+    let updateRelease=await stage(n,plan+' frozen B','customer_update');
+    assert.match(await(await runtime.dispatchFetch(published.body.public_url)).text(),/frozen A/);
+    const reviewNext={action:'admin_transition',status:'customer_review',site_id:n};
+    let nextReview=await send(api,reviewNext,'admin');
+    assert.equal(nextReview.status,200);
+    if(plan==='semi'){
+      const firstUpdateKey=new URL(nextReview.body.review_url).searchParams.get('key');
+      const revision=await send(access,{action:'review_revision',site_id:n,key:firstUpdateKey,detail:'見出しをもう少し短くしてください。'});
+      assert.equal(revision.status,200);
+      updateRelease=await stage(n,plan+' frozen B revised','customer_revision');
+      nextReview=await send(api,reviewNext,'admin');
+      assert.equal(nextReview.status,200);
+      assert.equal((await send(access,{action:'review_approve',site_id:n,key:firstUpdateKey})).status,403);
+    }
+    const nextKey=new URL(nextReview.body.review_url).searchParams.get('key');
+    assert.notEqual(key,nextKey);
+    assert.equal((await send(access,{action:'review_approve',site_id:n,key:nextKey})).body.release_id,updateRelease);
+    const deliveredUpdate=await send(access,{action:'admin_publish_site',site_id:n},'admin');
+    assert.equal(deliveredUpdate.status,200);
+    assert.equal(deliveredUpdate.body.public_url,published.body.public_url);
+    assert.match(await(await runtime.dispatchFetch(published.body.public_url)).text(),/frozen B/);
+    const ticket=(await sql.query('select status from public.website_update_requests where id=$1',[change.body.request_id])).rows[0];
+    assert.equal(ticket.status,'completed','Publication also completes the customer update request');
+    assert.equal((await sql.query('select status from public.website_update_requests where id=$1',[more.body.request_id])).rows[0].status,'pending_sho');
     assert.equal((await send(api,{action:'admin_transition',status:'private',site_id:n},'admin')).status,200);
     assert.equal((await runtime.dispatchFetch('https://s'+n+'.'+DOMAIN+'/')).status,404);
+    const restored=await send(api,{action:'admin_rollback_site',site_id:n,release_id:release},'admin');
+    assert.equal(restored.status,200);
+    assert.equal(restored.body.public_url,published.body.public_url);
+    assert.match(await(await runtime.dispatchFetch(published.body.public_url)).text(),/frozen A/);
   });
   await t.test('a revision atomically revokes its review token and queues exactly one job',async()=>{
     const n=await order('8200','one');await stage(n,'Revision A');

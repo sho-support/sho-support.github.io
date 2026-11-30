@@ -320,7 +320,7 @@ end $$;
 create function public.website_hosting_finalize(p_operation uuid,p_pointer jsonb,p_fenced boolean default false) returns jsonb
 language plpgsql security invoker set search_path='' as $$
 declare o public.website_hosting_operations%rowtype; h public.website_hosting_sites%rowtype;
-  v_status text; v_release text; v_nonce uuid; s public.website_sites%rowtype; v_plan text;
+  v_status text; v_release text; v_nonce uuid; s public.website_sites%rowtype; v_plan text; v_job bigint;
 begin
   -- Same lock order as claim/approval/production triggers.
   select * into strict o from public.website_hosting_operations where operation_id=p_operation;
@@ -362,7 +362,18 @@ begin
         update_free_until=case when v_plan in ('semi','full') then coalesce(update_free_until,now()+interval '3 months') else update_free_until end
         where order_code=h.order_code;
       update public.website_jobs set status='done',finished_at=coalesce(finished_at,now()) where id=(
-        select job_id from public.website_hosting_releases where site_id=o.site_id and release_id=v_release);
+        select job_id from public.website_hosting_releases where site_id=o.site_id and release_id=v_release)
+        returning id into v_job;
+      if o.kind='publish' then
+        -- A review can create another job before the update is published.
+        -- Complete only the update request that started this site's work.
+        update public.website_update_requests set status='completed'
+          where site_id=o.site_id and status='building' and id::text=(
+            select j.payload->>'update_request_id' from public.website_jobs j
+            where j.site_id=o.site_id and j.kind='customer_update' and j.id<=v_job
+            order by j.id desc limit 1
+          );
+      end if;
     end if;
     insert into public.website_hosting_outbox(operation_id,site_id,kind) values(o.operation_id,o.site_id,o.kind);
   end if;

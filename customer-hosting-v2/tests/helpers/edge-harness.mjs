@@ -11,7 +11,7 @@ export function postgrestFixture(sql){
       return {data:r.rows[0].r,error:null};
     }catch(error){return {data:null,error};}},
     from(table){
-      word(table);let filters=[],updates=null,inserts=null,upserts=null,conflict=null,ignoreDuplicates=false,limit=null,ordering=[];
+      word(table);let filters=[],updates=null,inserts=null,upserts=null,conflict=null,ignoreDuplicates=false,limit=null,ordering=[],headCount=false;
       const run=async single=>{try{
         const values=[];let query;
         if(upserts){
@@ -22,7 +22,7 @@ export function postgrestFixture(sql){
         }
         else if(inserts){const entries=Object.entries(inserts);query='insert into public.'+table+'('+entries.map(([k])=>word(k)).join(',')+') values('+entries.map(([,v])=>{values.push(v&&typeof v==='object'?JSON.stringify(v):v);return '$'+values.length;}).join(',')+')';}
         else if(updates){query='update public.'+table+' set '+Object.entries(updates).map(([k,v])=>{values.push(v&&typeof v==='object'?JSON.stringify(v):v);return word(k)+'=$'+values.length;}).join(',');}
-        else query='select * from public.'+table;
+        else query=(headCount?'select count(*)::integer as count from public.':'select * from public.')+table;
         if(filters.length)query+=' where '+filters.map(([column,value,operator])=>{
           const jsonField=column.match(/^([a-z_]+)->>([a-z_]+)$/);
           const field=jsonField?`${jsonField[1]}->>'${jsonField[2]}'`:word(column);
@@ -35,14 +35,21 @@ export function postgrestFixture(sql){
             return field+' in ('+parameters.join(',')+')';
           }
           values.push(value);
-          return field+'=$'+values.length;
+          return field+operator+'$'+values.length;
         }).join(' and ');
         if(updates||inserts||upserts)query+=' returning *';else{if(ordering.length)query+=' order by '+ordering.join(',');if(limit)query+=' limit '+limit;}
         const r=await sql.query(query,values);
+        if(headCount)return {data:null,count:r.rows[0].count,error:null};
         if(single&&r.rows.length>1)throw new Error('Fixture query returned multiple rows');
         return {data:single?r.rows[0]??null:r.rows,error:null};
       }catch(error){return {data:null,error};}};
-      const b={select(){return b;},eq(k,v){filters.push([k,v]);return b;},in(k,v){filters.push([k,v,'in']);return b;},limit(n){if(!Number.isInteger(n)||n<1)throw Error('Invalid fixture limit');limit=n;return b;},
+      const b={
+        select(_columns,options){headCount=options?.count==='exact'&&options.head===true;return b;},
+        eq(k,v){filters.push([k,v,'=']);return b;},
+        neq(k,v){filters.push([k,v,'<>']);return b;},
+        gte(k,v){filters.push([k,v,'>=']);return b;},
+        in(k,v){filters.push([k,v,'in']);return b;},
+        limit(n){if(!Number.isInteger(n)||n<1)throw Error('Invalid fixture limit');limit=n;return b;},
         order(k,{ascending=true}={}){ordering.push(word(k)+(ascending?' asc':' desc'));return b;},insert(v){inserts=v;return b;},
         upsert(v,options={}){upserts=v;conflict=options.onConflict;ignoreDuplicates=options.ignoreDuplicates===true;return b;},
         update(v){updates=v;return b;},maybeSingle(){return run(true);},single(){return run(true);},then(ok,no){return run(false).then(ok,no);}};
@@ -58,6 +65,7 @@ export async function edgeHarness({slug,admin,bucket,users={},env={},legacyHelpe
     adminClient:()=>admin,corsHeaders:{'Access-Control-Allow-Origin':'*'},
     json:(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}}),
     getUser:async req=>users[req.headers.get('authorization')?.replace(/^Bearer /,'')]??null,
+    getLineMessagingToken:async()=>env.LINE_CHANNEL_ACCESS_TOKEN||null,
     siteRole:roleResolver||(async()=>{throw new Error('Unexpected legacy role route');}),
     linePush:async(to,text,retryKey)=>{messages.push({to,text,retryKey});return {ok:!!to,skipped:!to};},
     notifyOwner:async text=>{messages.push({to:'fixture-owner',text});return {ok:true};},
