@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const log = readFileSync(process.argv[2], 'utf8');
 let deployment = null;
@@ -16,11 +17,22 @@ async function get(path, options = {}) {
   assert.equal(new URL(response.url).origin, origin, `Unexpected cross-origin redirect: ${path}`);
   return response;
 }
-for (const file of manifest.files) {
-  const response = await get('/' + file.path);
+async function getExactAsset(file) {
+  // Traffic can briefly reach the previous static version just after deployment.
+  let response;
+  let hash;
+  for (const wait of [0, 1000, 3000, 6000, 10000]) {
+    if (wait) await delay(wait);
+    response = await get('/' + file.path);
+    hash = createHash('sha256').update(new Uint8Array(await response.arrayBuffer())).digest('hex');
+    if (response.status === 200 && hash === file.sha256) break;
+  }
   assert.equal(response.status, 200, file.path);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), file.sha256, `Content differs: ${file.path}`);
+  assert.equal(hash, file.sha256, `Content differs: ${file.path}`);
+  return response;
+}
+for (const file of manifest.files) {
+  const response = await getExactAsset(file);
   assert.match(response.headers.get('x-robots-tag') || '', /noindex/);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
