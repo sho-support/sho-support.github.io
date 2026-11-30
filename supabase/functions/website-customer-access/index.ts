@@ -5,7 +5,7 @@ import {intakeAssetProblem} from '../_shared/intake-assets.ts';
 import {issueIntakeUpload,UploadGateError} from '../_shared/upload-gate.ts';
 import {handleHostingAction} from '../_shared/hosting-routes.ts';
 import {cloudflareHostingEnabled} from '../_shared/hosting-mode.ts';
-import {reserveHostingUrl} from '../_shared/hosting-service.ts';
+import {hostingRpc,reserveHostingUrl} from '../_shared/hosting-service.ts';
 import {paidIntakeMessage,renderPrepaidNotice} from '../_shared/prepaid-notice.mjs';
 import { adminClient, getUser, json, linePush, notifyOwner, triggerWebsiteWorker, setGithubPagesSource, publishApprovedStagedBranch, verifyWebsiteBeforeDelivery, requireStablePublicationUrl, normalizeCustomerHostname, freeWebsiteUrl, resolveFreeWebsiteUrl, setGithubPagesDomain } from './_shared/website.ts';
 
@@ -492,12 +492,19 @@ Deno.serve(async(req)=>{
         viewsToday=Number((rows||[]).find((r:any)=>r.view_date===day)?.views||0);
       }
     }
-    return json({ok:true,site,plan:order.plan,paid_initial_update:paidInitialUpdate,views_total:viewsTotal,views_today:viewsToday,analytics_available:!cloudflareHostingEnabled()});
+    const updateAllowance=cloudflareHostingEnabled()?await hostingRpc(admin,'update_allowance',{p_site:siteId}):null;
+    return json({ok:true,site,plan:order.plan,paid_initial_update:paidInitialUpdate,views_total:viewsTotal,views_today:viewsToday,
+      analytics_available:!cloudflareHostingEnabled(),update_allowance:updateAllowance});
   }
   if(action==='request_update'){
-    if(site.status!=='live')return json({error:'公開中のサイトのみ更新を受け付けています。'},409);
+    const hosted=cloudflareHostingEnabled();
+    if(!hosted&&site.status!=='live')return json({error:'公開中のサイトのみ更新を受け付けています。'},409);
     const detail=String(body?.detail||'').trim();
     if(detail.length<3||detail.length>5000)return json({error:'更新内容を3〜5000文字で入力してください。'},400);
+    const requestId=String(body.client_request_id??crypto.randomUUID());
+    if(hosted&&!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(requestId)){
+      return json({error:'受付番号を確認できませんでした。ページを開き直してください。'},400);
+    }
     const uploaded=body?.files&&typeof body.files==='object'&&!Array.isArray(body.files)?body.files:{};
     const folders=['top_photos','gallery_photos','logo_file','member_photos'];
     const safeFiles:any={};
@@ -512,6 +519,25 @@ Deno.serve(async(req)=>{
       }
     }
     const problem=await intakeAssetProblem(admin,siteId,{files:safeFiles},true);if(problem)return json({error:problem.message},problem.status);
+    if(hosted){
+      let recorded;
+      try{
+        recorded=await hostingRpc(admin,'submit_update',{
+          p_site:siteId,p_key_hash:await sha256Hex(key),p_request:requestId,p_note:detail,p_files:safeFiles
+        });
+      }catch(error:any){
+        if(error.code==='42501')return json({error:'専用URLが無効です。LINEで届いた最新のURLをご利用ください。'},403);
+        if(error.code==='54000')return json({error:'短時間に更新依頼が続いています。時間をおいて再度お試しください。'},429);
+        if(error.code==='55000')return json({error:'現在は更新依頼を受け付けていません。進行中の作業をご確認ください。'},409);
+        if(error.code==='23505')return json({error:'同じ受付番号の依頼が記録済みです。最新の受付状況をご確認ください。'},409);
+        return json({error:'更新依頼を確認できませんでした。入力を残したまま再度お試しください。'},503);
+      }
+      if(!recorded.reused){
+        try{await notifyOwner('【更新依頼】SITE ID '+siteId+' / #'+recorded.request_id+' / 区分: '+recorded.category+' / '+detail.slice(0,1200));}
+        catch{/* The order record remains available in the admin queue. */}
+      }
+      return json({ok:true,...recorded});
+    }
     const now=new Date(),jst=new Date(now.getTime()+9*3600000),start=new Date(Date.UTC(jst.getUTCFullYear(),jst.getUTCMonth(),1,-9,0,0));
     const cycleStart=paidInitialUpdate&&site.published_at?site.published_at:start.toISOString();
     const {count,error:countError}=await admin.from('website_update_requests').select('id',{count:'exact',head:true}).eq('site_id',siteId).eq('billing_category','free_monthly').neq('status','cancelled').gte('created_at',cycleStart);

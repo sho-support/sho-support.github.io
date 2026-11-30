@@ -15,31 +15,40 @@
 main{padding:36px 0 60px}.label{color:var(--gold);font-weight:900;font-size:.73rem;letter-spacing:.12em}h1{font-size:clamp(1.5rem,5vw,2.2rem);line-height:1.35;margin:9px 0 12px}p{color:var(--soft);font-size:.83rem}
 .card{margin-top:18px;border:1px solid var(--line);border-radius:16px;background:#111115;padding:18px}.card h2{font-size:.98rem;margin:0 0 12px}.info{font-size:.75rem;color:#d1c8b8;border-left:3px solid var(--gold);background:#171411;padding:12px;margin:12px 0}
 label{display:block;margin-top:12px;font-size:.8rem;font-weight:800}textarea,input,select{width:100%;background:#0b0b0e;border:1px solid var(--line);border-radius:10px;color:#fff;font:inherit;font-size:16px;padding:12px;margin-top:7px}
-textarea{min-height:165px;resize:vertical}input[type=file]{font-size:.76rem}
+textarea{min-height:165px;resize:vertical}
+.photo-picker{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:7px}
+.photo-picker input{position:absolute;width:1px;height:1px;clip-path:inset(50%);padding:0;margin:0;border:0}
+.photo-picker label{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.photo-picker input:focus-visible+label{outline:2px solid var(--gold);outline-offset:2px}
+.photo-picker input:disabled+label{opacity:.55;cursor:default}
+#photoCount{color:var(--soft);font-size:.78rem}
 .hint{display:block;color:#999;font-size:.69rem;font-weight:400;margin-top:4px}
 button{display:flex;align-items:center;justify-content:center;width:100%;min-height:49px;margin-top:20px;background:linear-gradient(135deg,#cd2e49,#98203a);border:0;border-radius:11px;color:#fff;font-size:.88rem;font-weight:900;cursor:pointer}button:disabled{opacity:.55;cursor:default}
 a{color:var(--gold)}.notice{padding:12px;color:#fff;font-size:.8rem;border-radius:10px;background:#181516;margin-top:14px}.success{border:1px solid rgba(106,213,151,.5);background:rgba(106,213,151,.09);padding:17px;border-radius:13px}.error{border:1px solid rgba(255,110,125,.5);color:#ffc4cb;background:rgba(255,70,90,.08);padding:13px;border-radius:11px}
 footer{border-top:1px solid var(--line);padding:20px 0 30px;color:#777;font-size:.68rem}
+.account-name{margin:0 0 4px;font-size:1.03rem;color:#fff;overflow-wrap:anywhere}
+.account-meta{margin:4px 0;overflow-wrap:anywhere}.account-remaining{font-weight:900;color:#ffe1a8;font-size:1.02rem}
+#recentRequest p{margin:0} #result:not(:empty){margin-top:12px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="brand">SHO WEB SUPPORT / SITE UPDATE</div></div></header>
+<header><div class="wrap"><div class="brand">SHO WEB SUPPORT</div></div></header>
 <main class="wrap">
-  <div class="label">AFTER SUPPORT / CUSTOMER</div>
   <h1>公開後の更新・修正依頼</h1>
-  <p>ホームページの写真・文章・LIVE情報・リンクなど、変えたい内容をまとめて送れます。追加料金が必要な場合は、制作前にLINEでお知らせします。</p>
-  <div id="account" class="info">専用ページを確認しています…</div>
+  <p>写真・文章・ライブ情報など、変更をまとめて依頼できます。</p>
+  <section id="account" class="info" aria-live="polite">専用ページを確認しています…</section>
+  <section id="recentRequest" class="card" hidden><h2>直近の更新依頼</h2><p id="recentSummary"></p></section>
   <form id="updateForm" class="card" hidden>
     <h2>変更内容を入力</h2>
     <label for="detail">更新・修正したいところ</label>
     <textarea id="detail" maxlength="5000" required placeholder="例：11月のLIVEを追加。日程・会場は…／トップ写真を変更したい／メニューの文章を…"></textarea>
     <span class="hint">できるだけ具体的に書いてください。複数の変更を1回の依頼にまとめられます。</span>
-    <label for="photos">添付写真（任意）</label>
-    <input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
-    <span class="hint">1枚7MB以内、最大25枚・合計30MBまで。画像の掲載場所・順番は文章欄に記入してください。</span>
+    <label for="photos" id="photoLabel">添付写真（任意）</label>
+    <div class="photo-picker"><input id="photos" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple aria-labelledby="photoLabel" aria-describedby="photoHint photoCount"><label for="photos" aria-hidden="true">写真を選ぶ</label><output id="photoCount" for="photos" aria-live="polite">未選択</output></div>
+    <span id="photoHint" class="hint">1枚7MB以内、最大25枚・合計30MBまで。画像の掲載場所・順番は文章欄に記入してください。</span>
     <label for="photoCategory">添付写真の用途</label>
     <select id="photoCategory"><option value="gallery_photos">ギャラリー／追加写真</option><option value="top_photos">トップの写真</option><option value="member_photos">メンバー・スタッフ</option><option value="logo_file">ロゴの変更</option></select>
-    <div class="info">ご依頼後、SHOが内容・契約範囲を確認します。無料期間・月8回の範囲外や大幅な変更は、制作前に費用を相談します。月8回の枠は日本時間の暦月ごとで、翌月への繰越はありません。</div>
+    <div class="info">追加料金が必要な場合は、制作前にLINEで見積りをご案内します。</div>
     <button type="submit" id="send">この内容で更新を依頼する</button>
     <div id="result" role="status" aria-live="polite"></div>
   </form>
@@ -55,47 +64,85 @@ const account=document.getElementById('account'),form=document.getElementById('u
 const api=async(action,extra={})=>{
  const response=await fetch('https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-customer-access',{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,site_id:id,key,...extra})
- });
+ }).catch(()=>{throw new Error('通信が途切れました。');});
  const data=await response.json().catch(()=>({}));
  if(!response.ok||data.error)throw new Error(data.error||'処理に失敗しました。');
  return data;
 };
-const date=v=>v?new Date(v).toLocaleDateString('ja-JP'):'';
+const date=v=>new Date(v).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'short'});
+const fields=['detail','photos','photoCategory'].map(name=>document.getElementById(name));
+const [detailInput,photoInput,categoryInput]=fields;
+let accountData=null,pending=null;
+for(const field of fields)field.addEventListener('input',()=>{pending=null;});
+function showPhotoCount(){
+ const count=photoInput.files.length;
+ document.getElementById('photoCount').value=count?count+'枚を選択中':'未選択';
+}
+photoInput.addEventListener('change',showPhotoCount);
+function renderAccount(){
+ const r=accountData,site=r.site,allowance=r.update_allowance;
+ const name=document.createElement('h2');name.className='account-name';name.textContent=site.site_name||'ホームページ';
+ const line=(text,css='account-meta')=>{const p=document.createElement('p');p.className=css;p.textContent=text;return p;};
+ account.replaceChildren(name,line('SITE ID '+id));
+ if(allowance?.period){
+  account.append(line('更新枠 残り '+allowance.remaining+' / '+allowance.limit+' 回','account-remaining'));
+  account.append(line((allowance.period==='paid_first_month'?'初月の更新枠':'今月の更新枠')+' は '+date(allowance.period_end)+' まで（日本時間）'));
+ }else if(!allowance&&site.update_free_until&&new Date(site.update_free_until)>new Date()){
+  account.append(line((r.paid_initial_update?'支払い済みの初月更新':'3か月無料更新')+' '+date(site.update_free_until)+' まで（日本時間）'));
+ }
+ if(site.adjustment_free_until&&new Date(site.adjustment_free_until)>new Date())
+  account.append(line('制作範囲内の無料調整 '+date(site.adjustment_free_until)+' まで（日本時間）'));
+ if(r.analytics_available===false)account.append(line('閲覧数は準備中です。'));
+ else account.append(line('ページ表示 累計 '+Number(r.views_total||0).toLocaleString()+' 回・本日 '+Number(r.views_today||0).toLocaleString()+' 回'));
+ const latest=allowance?.latest;
+ const recent=document.getElementById('recentRequest');
+ recent.hidden=!latest;
+ if(latest){
+  const labels={pending_sho:'内容確認待ち',queued:'制作待ち',building:'作業中',completed:'完了',cancelled:'取り消し済み'};
+  document.getElementById('recentSummary').textContent='受付 #'+latest.id+' ／ '+(labels[latest.status]||'受付済み')+' ／ '+date(latest.received_at);
+ }
+ form.hidden=site.status!=='live';
+ if(form.hidden)account.append(line('更新依頼の受付状況は、公式LINEからお問い合わせください。'));
+}
 (async()=>{
  try{
   if(!id||!key)throw new Error('LINEで届いた専用URLから開いてください。');
-  const r=await api('update_status'),site=r.site;
-  if(site.status!=='live')throw new Error('現在は更新依頼を受け付ける状態ではありません。LINEでご相談ください。');
-  let lines=['SITE ID: '+id,'サイト: '+(site.site_name||'ホームページ')];
-  if(site.adjustment_free_until)lines.push('30日間の無料調整期間: '+date(site.adjustment_free_until)+'まで');
-  if(site.update_free_until){
-   const end=new Date(site.update_free_until).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'short'});
-   lines.push((r.paid_initial_update?'支払い済みの初月更新（期間内8回）':'3か月無料更新（月8回）')+' '+end+'まで（日本時間）');
-  }
-  lines.push(r.analytics_available===false?'アクセス集計は現在準備中です。':'公開後のページ表示：累計 '+Number(r.views_total||0).toLocaleString()+' 回・本日 '+Number(r.views_today||0).toLocaleString()+' 回（同じ人の複数閲覧を含む）');
-  account.textContent=lines.join(' ／ ');form.hidden=false;
+  accountData=await api('update_status');
+  renderAccount();
  }catch(e){account.textContent=e.message||'専用URLを確認できませんでした。';}
 })();
 form.addEventListener('submit',async e=>{
  e.preventDefault();
- const btn=document.getElementById('send'),detail=document.getElementById('detail').value.trim(),photos=[...document.getElementById('photos').files],category=document.getElementById('photoCategory').value;
+ const btn=document.getElementById('send');
+ if(btn.disabled)return;
+ const detail=detailInput.value.trim(),photos=[...photoInput.files],category=categoryInput.value;
  if(detail.length<3){result.className='error';result.textContent='更新内容を3文字以上入力してください。';return;}
  if(photos.length>25||photos.some(f=>f.size>7000000||!['image/jpeg','image/png','image/webp','image/gif'].includes(f.type))){result.className='error';result.textContent='添付写真は25枚以内、1枚7MB以内のJPG・PNG・WEBP・GIFにしてください。';return;}
  try{checkMaterialSelection([],photos);}catch(e){result.className='error';result.textContent=e.message;return;}
- btn.disabled=true;btn.textContent='送信中…';result.className='notice';result.textContent='添付ファイルを送信しています…';
+ btn.disabled=true;fields.forEach(field=>{field.disabled=true;});
+ btn.textContent='送信中…';result.className='notice';result.textContent=photos.length?'写真を準備しています…':'更新依頼を送信しています…';
  try{
-  const files={top_photos:[],gallery_photos:[],member_photos:[],logo_file:[]};
-  for(const file of photos){
+  if(!pending)pending={id:crypto.randomUUID(),files:{top_photos:[],gallery_photos:[],member_photos:[],logo_file:[]}};
+  const files=pending.files;
+  for(const file of photos.slice(files[category].length)){
    const ticket=await api('signed_upload',{folder:category,file_name:file.name});
    const {error}=await websiteSupabase.storage.from('website-intake-files').uploadToSignedUrl(ticket.path,ticket.token,file);
    if(error)throw new Error(file.name+' のアップロードに失敗しました。'+(error.message||''));
    files[category].push({name:file.name,path:ticket.path});
   }
-  const r=await api('request_update',{detail,files});
+  result.textContent='更新依頼を送信しています…';
+  const r=await api('request_update',{detail,files,client_request_id:pending.id});
   const desc=r.category==='free_monthly'?'契約中の更新枠として受け付けました（内容確認後に確定）':r.category==='free_adjustment_review'?'公開後30日間の無料調整として内容を確認します':'料金を確認し、必要なら見積りをLINEでご案内します';
   result.className='success';result.textContent='更新依頼 #'+r.request_id+' を受け付けました。'+desc+'。確認後にLINEでご連絡します。';
-  btn.textContent='依頼を送信しました';
- }catch(err){result.className='error';result.textContent=err.message||'送信に失敗しました。';btn.disabled=false;btn.textContent='この内容で更新を依頼する';}
+  pending=null;form.reset();showPhotoCount();
+  if(r.update_allowance){accountData.update_allowance=r.update_allowance;renderAccount();}
+ }catch(err){
+  result.className='error';
+  result.textContent=(err.message||'受付を確認できませんでした。')+' 入力は残っています。必要に応じて同じ内容で再送してください。';
+ }finally{
+  btn.disabled=false;fields.forEach(field=>{field.disabled=false;});
+  btn.textContent='この内容で更新を依頼する';
+ }
 });
 })();
 </script>

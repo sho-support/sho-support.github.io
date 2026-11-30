@@ -77,7 +77,7 @@ test('actual sales setup HTTP endpoints protect private details and never send o
   }
   assert.equal(disabled.messages.length,0);assert.equal(disabled.requests.length,0);
  }
- assert.equal((await db.query('select count(*) as n from public.website_orders')).rows[0].n,0);
+ assert.equal((await db.query('select count(*)::integer as n from public.website_orders')).rows[0].n,0);
  assert.equal(h.requests.length,0);assert.equal(h.messages.length,0);assert.equal(h.background.length,0);
 });
 test('public order endpoint rejects missing or outdated hosting acknowledgement before DB or notification',async()=>{

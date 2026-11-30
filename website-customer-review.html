@@ -21,6 +21,8 @@ header{border-bottom:1px solid var(--line);background:#070708}.head{min-height:6
 .line-qr{display:none;justify-content:center;margin-top:10px}
 .line-qr>div{padding:10px;background:#fff;border-radius:10px}
 .line-qr canvas,.line-qr img{display:block;max-width:170px;height:auto}
+.revision-title{display:block;font-weight:800}.revision-receipt h2{font-size:1.05rem}
+.revision-receipt p{margin:10px 0;color:var(--soft)}
 @media(min-width:760px){.line-qr{display:flex}.line-mobile-note{display:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -28,7 +30,7 @@ header{border-bottom:1px solid var(--line);background:#070708}.head{min-height:6
 <body>
 <header><div class="wrap head"><div class="brand">SHO WEB SUPPORT</div><div class="siteid">SITE ID: <span id="siteId">----</span></div></div></header>
 <main class="wrap">
-<section class="hero"><h1>サイト確認</h1><p>制作したホームページをご確認ください。修正依頼、または内容承認を送信できます。公開は運営者が行います。</p><div class="demo">現在は承認フロー確認用のデモです。同じブラウザのSHO管理画面デモと状態が連動します。</div></section>
+<section class="hero"><h1>サイト確認</h1><p id="reviewIntro" hidden></p><div class="demo">現在は承認フロー確認用のデモです。同じブラウザのSHO管理画面デモと状態が連動します。</div></section>
 <div id="app"></div>
 <section class="card"><h2>LINEで相談</h2><div class="body"><div class="line-consult-wrap" style="margin-top:0"><p class="line-consult-copy">修正内容や分からないことはLINEでも相談できます。SITE ID入りの文章が最初から入力されます。</p><a class="btn" id="lineConsult" href="#" target="_blank" rel="noopener">LINEで相談する</a><div class="line-qr"><div id="lineQr"></div></div><div class="msg line-mobile-note">スマホではボタンからLINEを開けます。</div><div class="msg">PCではQRコードをスマホで読み取ってください。</div></div></div></section>
 </main>
@@ -49,7 +51,7 @@ if(prodMode){
 }
 
 async function secureApi(action,payload={}){
- const r=await fetch('https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-customer-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,site_id:id,key:accessKey,...payload})});
+ const r=await fetch('https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-customer-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,site_id:id,key:accessKey,...payload})}).catch(()=>{throw new Error('通信が途切れました。');});
  const d=await r.json().catch(()=>({}));if(!r.ok||d?.error)throw new Error(d?.error||'処理に失敗しました。');return d;
 }
 const lineMessage='SITE ID '+id+'です。ホームページについて相談したいです。';
@@ -66,7 +68,7 @@ function demoSave(s){localStorage.setItem(KEY,JSON.stringify(s))}
 
 function action(p){
  if(p.status==='customer_review'&&!p.customerApproved){
-  return '<div class="actions"><button class="btn" id="openRevision" type="button">修正を依頼する</button><button class="btn primary" id="approve" type="button">この内容でOK</button></div><div class="revision-panel" id="revisionPanel" hidden><p class="revision-title">修正してほしい内容を入力してください</p><p class="revision-help">箇条書きでも大丈夫です。気になる場所・変更したい文章・色・写真などを自由に書けます。</p><textarea class="note" id="revision" placeholder="例：トップの写真を2枚目に変更してほしい。見出しの赤を少し暗くしたい。"></textarea><div class="actions"><button class="btn" id="closeRevision" type="button">戻る</button><button class="btn primary" id="sendRevision" type="button">修正内容を送信</button></div></div><div class="msg">「この内容でOK」を押しても、まだ公開されません。運営側の最終公開操作をお待ちください。</div>';
+ return '<div class="actions"><button class="btn" id="openRevision" type="button" aria-controls="revisionPanel" aria-expanded="false">修正を依頼する</button><button class="btn primary" id="approve" type="button">この内容でOK</button></div><div class="revision-panel" id="revisionPanel" hidden><label class="revision-title" for="revision">修正してほしい内容</label><p class="revision-help" id="revisionHelp">気になる場所・変更したい文章・色・写真などを記入してください。箇条書きでも送れます。</p><textarea class="note" id="revision" maxlength="4000" aria-describedby="revisionHelp" placeholder="例：トップの写真を2枚目に変更してほしい。見出しの赤を少し暗くしたい。"></textarea><div class="actions"><button class="btn" id="closeRevision" type="button">入力を閉じる</button><button class="btn primary" id="sendRevision" type="button">修正内容を送信</button></div><p class="msg" id="revisionStatus" role="status"></p></div><div class="msg">内容承認のあと、運営者が公開します。</div>';
  }
  if(p.status==='customer_review'&&p.customerApproved){
   return prodMode?'<div class="success">サイト内容を承認しました。運営者が公開準備と最終確認を行います。公開完了までお待ちください。</div>':'<div class="success">デモ：内容承認済みです。</div>';
@@ -82,14 +84,17 @@ function action(p){
 async function loadProject(){
  if(prodMode){
   const result=secureMode?await secureApi('review_load'):await websiteApi('load_site',{site_id:id});
+  if(result?.revision_received_at)return {revisionReceivedAt:result.revision_received_at};
   const site=result?.site;
   if(!site)return null;
   return {
    id:site.site_id,
    name:site.site_name||'ホームページ',
    status:site.status,
-   updated:site.updated_at?new Date(site.updated_at).toLocaleString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(/\//g,'-'):'',
+   updated:site.updated_at?new Date(site.updated_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(/\//g,'-'):'',
    preview:site.preview_url||'',
+   publicUrl:site.public_url||'',
+   releaseId:result.release_id||'',
    customerApproved:Boolean(site.customer_approved),
    updateUrl:result.update_url||'',
   };
@@ -98,17 +103,34 @@ async function loadProject(){
  return state.find(x=>String(x.id)===String(id))||null;
 }
 
+function showRevisionReceipt(receivedAt){
+ const app=document.getElementById('app');
+ document.getElementById('reviewIntro').hidden=true;
+ app.innerHTML='<section class="card revision-receipt" role="status" tabindex="-1"><h2>修正依頼を受け付けました</h2><div class="body"><p>修正した制作案ができたら、新しい確認URLをLINEでお送りします。</p><p id="revisionReceivedAt" hidden></p></div></section>';
+ if(receivedAt){
+  const timestamp=document.getElementById('revisionReceivedAt');
+  timestamp.textContent='受付日時 '+new Date(receivedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'short'})+'（日本時間）';
+  timestamp.hidden=false;
+ }
+ app.firstElementChild.focus();
+}
+
 async function render(){
  const app=document.getElementById('app');
  let p;
- try{p=await loadProject()}catch(error){console.error(error);app.innerHTML='<section class="card"><div class="body danger">サイト情報を読み込めませんでした。時間を置いて再度お試しください。</div></section>';return}
+ try{p=await loadProject()}catch(error){app.innerHTML='<section class="card"><div class="body danger" role="status"></div></section>';app.querySelector('.danger').textContent=error.message||'サイト情報を読み込めませんでした。再読み込みしてください。';return}
+ if(p?.revisionReceivedAt){showRevisionReceipt(p.revisionReceivedAt);return}
  if(!p){app.innerHTML='<section class="card"><div class="body">このSITE IDの案件が見つかりません。</div></section>';return}
 
+ const intro=document.getElementById('reviewIntro');
+ intro.textContent=p.status==='live'?'公開サイトの確認や、今後の更新依頼に使えます。':p.status==='customer_review'&&!p.customerApproved?'サイトの内容をご確認ください。修正依頼や内容承認を送信できます。公開は運営者が行います。':'';
+ intro.hidden=!intro.textContent;
+
  const previewHtml=p.preview
-  ? '<a class="btn primary" href="'+esc(p.preview)+'" target="_blank" rel="noopener">プレビューを開く</a>'
+  ? '<a class="btn primary" href="'+esc(p.preview)+'" target="_blank" rel="noopener noreferrer">'+(p.preview===p.publicUrl?'公開されたサイトを開く':'プレビューを開く')+'</a>'
   : '<span style="color:#777;font-size:.75rem">プレビュー準備中です</span>';
 
- app.innerHTML='<section class="card"><h2>現在の状態</h2><div class="body"><span class="status">'+esc(label(p.status))+'</span><div class="kv"><b>サイト名</b><span>'+esc(p.name)+'</span><b>最終更新</b><span>'+esc(p.updated)+'</span></div></div></section>'+
+ app.innerHTML='<section class="card"><h2>現在の状態</h2><div class="body"><span class="status">'+esc(label(p.status))+'</span><div class="kv"><b>サイト名</b><span>'+esc(p.name)+'</span>'+(p.updated?'<b>最終更新</b><span>'+esc(p.updated)+'</span>':'')+'</div></div></section>'+
  '<section class="card"><h2>制作サイト</h2><div class="body"><div class="preview"><div><p style="margin:0 0 10px;color:#aaa;font-size:.76rem">別画面でサイトを確認できます</p>'+previewHtml+'</div></div></div></section>'+
  '<section class="card"><h2>確認・公開</h2><div class="body">'+action(p)+(p.updateUrl?'<div class="actions"><a class="btn" href="'+esc(p.updateUrl)+'" target="_blank" rel="noopener noreferrer">更新・管理画面を開く</a></div>':'')+'</div></section>';
  bind(p);
@@ -116,18 +138,36 @@ async function render(){
 
 function bind(p){
  const revisionPanel=document.getElementById('revisionPanel');
- document.getElementById('openRevision')?.addEventListener('click',()=>{
-  if(revisionPanel){revisionPanel.hidden=false;document.getElementById('revision')?.focus();}
+ const openRevision=document.getElementById('openRevision');
+ openRevision?.addEventListener('click',()=>{
+  if(revisionPanel){revisionPanel.hidden=false;openRevision.setAttribute('aria-expanded','true');document.getElementById('revision')?.focus();}
  });
  document.getElementById('closeRevision')?.addEventListener('click',()=>{
-  if(revisionPanel)revisionPanel.hidden=true;
+  if(revisionPanel){revisionPanel.hidden=true;openRevision.setAttribute('aria-expanded','false');openRevision.focus();}
  });
  document.getElementById('sendRevision')?.addEventListener('click',async(e)=>{
   const btn=e.currentTarget,t=document.getElementById('revision').value.trim();
-  if(!t)return alert('修正内容を入力してください。');
+  const feedback=document.getElementById('revisionStatus');
+  if(!t){feedback.textContent='修正内容を入力してください。';document.getElementById('revision').focus();return;}
   if(btn.disabled)return;btn.disabled=true;btn.textContent='送信中…';
   if(prodMode){
-   try{if(secureMode){await secureApi('review_revision',{detail:t});document.getElementById('app').innerHTML='<section class="card"><div class="body"><div class="success">修正依頼を受け付けました。再制作後に新しい確認URLをLINEでご案内します。</div></div></section>';}else{await websiteApi('review_action',{site_id:id,review_action:'revision',detail:t});await render();}}catch(error){btn.disabled=false;btn.textContent='修正内容を送信';alert(error.message||'送信できませんでした。')}
+   const approve=document.getElementById('approve');
+   approve.disabled=true;
+   feedback.textContent='修正内容を送信しています…';
+   const request={detail:t,...(p.releaseId?{release_id:p.releaseId}:{})};
+   try{
+    const saved=secureMode?await secureApi('review_revision',request):await websiteApi('review_action',{site_id:id,review_action:'revision',...request});
+    showRevisionReceipt(saved?.revision_received_at);
+   }catch(error){
+    if(secureMode){
+     try{
+      const stored=await secureApi('review_load');
+      if(stored.revision_received_at){showRevisionReceipt(stored.revision_received_at);return;}
+     }catch{}
+    }
+    btn.disabled=false;approve.disabled=false;btn.textContent='修正内容を送信';
+    feedback.textContent='受付を確認できませんでした。入力は残っています。'+(error.message||'通信をご確認ください。');
+   }
    return;
   }
   const state=demoLoad(),target=state.find(x=>String(x.id)===String(id));if(!target)return;
@@ -138,7 +178,8 @@ function bind(p){
   if(!confirm('サイト内容を承認しますか？まだ公開はされません。'))return;
   const btn=e.currentTarget;if(btn.disabled)return;btn.disabled=true;btn.textContent='承認中…';
   if(prodMode){
-   try{if(secureMode)await secureApi('review_approve');else await websiteApi('review_action',{site_id:id,review_action:'approve'});await render()}catch(error){btn.disabled=false;btn.textContent='この内容でOK';alert(error.message||'承認できませんでした。')}
+   const request=p.releaseId?{release_id:p.releaseId}:{};
+   try{if(secureMode)await secureApi('review_approve',request);else await websiteApi('review_action',{site_id:id,review_action:'approve',...request});await render()}catch(error){btn.disabled=false;btn.textContent='この内容でOK';alert(error.message||'承認できませんでした。')}
    return;
   }
   const state=demoLoad(),target=state.find(x=>String(x.id)===String(id));if(!target)return;

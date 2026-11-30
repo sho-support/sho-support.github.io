@@ -243,13 +243,24 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     const updated=await send(access,{action:'update_status',site_id:n,key});assert.equal(updated.status,200);assert.equal(updated.body.analytics_available,false);
     assert.equal(updated.body.paid_initial_update,plan==='one');
     assert.ok(new Date(updated.body.site.update_free_until)>new Date());
+    assert.equal(updated.body.update_allowance.remaining,8);
+    assert.equal(updated.body.update_allowance.period,plan==='one'?'paid_first_month':'calendar_month');
     const noticeCount=access.messages.length;
     assert.equal((await send(access,{action:'admin_publish_site',site_id:n},'admin')).status,200);
     assert.equal(access.messages.length,noticeCount,'A duplicate publish does not send duplicate LINE messages');
     assert.equal((await send(api,{action:'admin_domain',site_id:n,custom_domain:'different.example'},'admin')).status,409);
-    const change=await send(access,{action:'request_update',site_id:n,key,detail:'トップの見出しを更新してください。'});
+    const changeBody={action:'request_update',site_id:n,key,detail:'トップの見出しを更新してください。',client_request_id:crypto.randomUUID()};
+    const change=await send(access,changeBody);
     assert.equal(change.status,200,JSON.stringify(change.body));
     assert.equal(change.body.category,'free_monthly');
+    assert.equal(change.body.update_allowance.remaining,7);
+    const notifications=access.messages.length;
+    const duplicate=await send(access,changeBody);
+    assert.equal(duplicate.body.request_id,change.body.request_id);
+    assert.equal(duplicate.body.reused,true);
+    assert.equal(duplicate.body.update_allowance.remaining,7);
+    assert.equal(access.messages.length,notifications);
+    assert.equal((await send(access,{...changeBody,detail:'同じ受付番号から異なる内容を送った場合'})).status,409);
     const more=await send(access,{action:'request_update',site_id:n,key,detail:'別の更新の見積りをお願いします。'});
     assert.equal(more.status,200);
     const startUpdate={action:'admin_start_update',site_id:n,update_request_id:change.body.request_id};
@@ -282,12 +293,32 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     assert.equal((await sql.query('select status from public.website_update_requests where id=$1',[more.body.request_id])).rows[0].status,'pending_sho');
     assert.equal((await send(api,{action:'admin_transition',status:'private',site_id:n},'admin')).status,200);
     assert.equal((await runtime.dispatchFetch('https://s'+n+'.'+DOMAIN+'/')).status,404);
+    const privateView=await send(access,{action:'review_load',site_id:n,key:nextKey});
+    assert.equal(privateView.status,200);
+    assert.equal(privateView.body.site.preview_url,null);
+    assert.equal(privateView.body.update_url,null);
     const restored=await send(api,{action:'admin_rollback_site',site_id:n,release_id:release},'admin');
     assert.equal(restored.status,200);
     assert.equal(restored.body.public_url,published.body.public_url);
     assert.ok((await(await runtime.dispatchFetch(published.body.public_url)).text()).includes(originalName));
   });
-  await t.test('a revision atomically revokes its review token and queues exactly one job',async()=>{
+  await t.test('concurrent submissions cannot both use the final included update', {skip:!sql.independent}, async()=>{
+    const n='8100';
+    const {rows:[order]}=await sql.query('select customer_access_token_hash from public.website_orders where site_id=$1',[n]);
+    const first=await sql.independent(),second=await sql.independent();
+    try{
+      await sql.query("update public.website_sites set published_at=now()-interval '2 days',adjustment_free_until=now()-interval '1 day' where site_id=$1",[n]);
+      await sql.query("insert into public.website_update_requests(site_id,request_note,billing_category,created_at) select $1,'既存の架空更新依頼','free_monthly',now()-interval '2 hours' from generate_series(1,5)",[n]);
+      await Promise.all([first.query('set role service_role'),second.query('set role service_role')]);
+      const submitted=await Promise.all([first,second].map((db,i)=>db.query(
+        'select public.website_hosting_submit_update($1,$2,$3,$4,$5) as receipt',
+        [n,order.customer_access_token_hash,crypto.randomUUID(),'別々の更新依頼 '+i,'{}']
+      )));
+      assert.deepEqual(submitted.map(x=>x.rows[0].receipt.category).sort(),['estimate_required','free_monthly']);
+      assert.equal((await sql.query("select count(*)::int as n from public.website_update_requests where site_id=$1 and billing_category='free_monthly'",[n])).rows[0].n,8);
+    }finally{await Promise.all([first.end(),second.end()]);}
+  });
+  await t.test('a revision queues one job and preserves a receipt without restoring preview access',async()=>{
     const n=await order('8200','one');await stage(n,'Revision A');
     const r=await send(api,{action:'admin_transition',site_id:n,status:'customer_review'},'admin'),key=new URL(r.body.review_url).searchParams.get('key');
     const revision={action:'review_revision',site_id:n,key,detail:'見出しの文章を変更してください。'};
@@ -295,6 +326,11 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     const jobs=await sql.query("select count(*)::int as n from public.website_jobs where site_id=$1 and status='queued'",[n]);assert.equal(jobs.rows[0].n,1);
     assert.equal((await send(access,{action:'review_approve',site_id:n,key})).status,409);
     assert.equal((await view(n,key)).status,403);
+    const receipt=await send(access,{action:'review_load',site_id:n,key});
+    assert.equal(receipt.status,200);
+    assert.ok(receipt.body.revision_received_at);
+    assert.equal(receipt.body.site,undefined);
+    assert.equal((await send(access,{action:'review_load',site_id:'8101',key})).status,403);
   });
   await t.test('tenant preview tokens and unapproved publish requests cannot select another tenant',async()=>{
     const n=await order('8201','one');await stage(n,'Other tenant');

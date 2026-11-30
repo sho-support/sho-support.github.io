@@ -5,7 +5,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const manifestPath = 'sales-hosting/release-candidate-20261130-reviewed.json';
+const manifestPath = 'sales-hosting/release-candidate-20261201-usability.json';
 const projectId = 'tyhymvgjkoebetyypspj';
 const git = (...args) => execFileSync('git', args, {cwd: root, maxBuffer: 4 * 1024 * 1024});
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');

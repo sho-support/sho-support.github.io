@@ -29,19 +29,21 @@ test('upgrade rehearsal on the live HP column and constraint structure, using fi
   ]);
   await q("insert into public.website_sites(site_id,site_name) values('legacy-fixture','架空の既存サイト')");
   await q("insert into public.website_orders(order_code,plan,amount_from) values('P7999','one',15000)");
+  await q("insert into public.website_update_requests(site_id,request_note,billing_category) values('legacy-fixture','架空の既存更新依頼','estimate_required')");
   const baseline=async()=>({
     settings:(await q('select key,value,updated_at from public.website_settings order by key')).rows,
     sites:(await q('select * from public.website_sites order by site_id')).rows,
-    orders:(await q('select * from public.website_orders order by order_code')).rows
+    orders:(await q('select * from public.website_orders order by order_code')).rows,
+    updates:(await q("select to_jsonb(t)-'client_request_id' as request from public.website_update_requests t order by id")).rows
   });
   const before=await baseline();
   const baseColumns=(await q("select table_name,column_name,data_type,is_nullable,column_default from information_schema.columns where table_schema='public' order by table_name,ordinal_position")).rows;
   const baseConstraints=(await q("select c.relname,n.conname,pg_get_constraintdef(n.oid) as definition from pg_constraint n join pg_class c on c.oid=n.conrelid join pg_namespace s on s.oid=c.relnamespace where s.nspname='public' and n.contype in ('p','u','c','f') order by c.relname,n.conname")).rows;
   const apply=async()=>{for(const name of migrations)await db.exec(await readFile(new URL('../../supabase/migrations/'+name,import.meta.url),'utf8'));};
 
-  await t.test('the inspected ten-table baseline retains all 88 columns and 32 constraints',async()=>{
-    assert.equal(new Set(baseColumns.map(x=>x.table_name)).size,10);
-    assert.equal(baseColumns.length,88);assert.equal(baseConstraints.length,32);
+  await t.test('the inspected eleven-table baseline retains all 96 columns and 36 constraints',async()=>{
+    assert.equal(new Set(baseColumns.map(x=>x.table_name)).size,11);
+    assert.equal(baseColumns.length,96);assert.equal(baseConstraints.length,36);
     await assert.rejects(q("insert into public.website_jobs(site_id,status) values('legacy-fixture','running')"),/kind.*not-null|null value.*kind/i);
     await assert.rejects(q("update public.website_orders set status='invented' where order_code='P7999'"),/check constraint/i);
   });
@@ -51,6 +53,7 @@ test('upgrade rehearsal on the live HP column and constraint structure, using fi
     try{await apply();assert.equal((await q("select count(*)::int n from pg_tables where schemaname='public' and (tablename like 'website_hosting_%' or tablename in ('website_resource_limits','website_upload_reservations','website_ai_charges'))")).rows[0].n,8);}
     finally{await db.exec('rollback');}
     assert.equal((await q("select to_regclass('public.website_hosting_urls') as relation")).rows[0].relation,null);
+    assert.equal((await q("select column_name from information_schema.columns where table_schema='public' and table_name='website_update_requests' and column_name='client_request_id'")).rows.length,0);
     assert.deepEqual(await baseline(),before);
   });
 
@@ -60,7 +63,10 @@ test('upgrade rehearsal on the live HP column and constraint structure, using fi
     const names=baseColumns.map(x=>x.table_name);
     const currentColumns=(await q("select table_name,column_name,data_type,is_nullable,column_default from information_schema.columns where table_schema='public' and table_name=any($1::text[]) order by table_name,ordinal_position",[names])).rows;
     const currentConstraints=(await q("select c.relname,n.conname,pg_get_constraintdef(n.oid) as definition from pg_constraint n join pg_class c on c.oid=n.conrelid join pg_namespace s on s.oid=c.relnamespace where s.nspname='public' and n.contype in ('p','u','c','f') and c.relname=any($1::text[]) order by c.relname,n.conname",[names])).rows;
-    assert.deepEqual(currentColumns,baseColumns);assert.deepEqual(currentConstraints,baseConstraints);
+    const receiptColumn=currentColumns.find(x=>x.table_name==='website_update_requests'&&x.column_name==='client_request_id');
+    assert.deepEqual(receiptColumn,{table_name:'website_update_requests',column_name:'client_request_id',data_type:'uuid',is_nullable:'YES',column_default:null});
+    assert.deepEqual(currentColumns.filter(x=>x!==receiptColumn),baseColumns);assert.deepEqual(currentConstraints,baseConstraints);
+    assert.equal((await q("select client_request_id from public.website_update_requests where site_id='legacy-fixture'")).rows[0].client_request_id,null);
     await q("update public.website_sites set current_note='架空の既存運用は継続' where site_id='legacy-fixture'");
   });
 

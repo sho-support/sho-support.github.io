@@ -4,6 +4,8 @@ const {join} = require('node:path');
 const {chromium} = require('playwright');
 
 const origin = 'https://delivery.example/';
+const previewAPI = 'https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-preview';
+const previewKey = 'a'.repeat(40);
 const types = {html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',webp:'image/webp'};
 const widths = [320,360,390,430,768,1366];
 const sites = {
@@ -23,7 +25,7 @@ async function main() {
   try {
     for (const [plan, site] of Object.entries(sites)) {
       for (const width of widths) {
-        const context = await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+        const context = await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
         const page = await context.newPage();
         const errors = [];
         const embedRequests = [];
@@ -35,9 +37,20 @@ async function main() {
             embedRequests.push(url.href);
             return route.fulfill({contentType:'text/html',body:'<!doctype html><title>動画</title>'});
           }
+          if (url.origin+url.pathname===previewAPI) {
+            assert.equal(url.searchParams.get('id'),'8100');
+            assert.equal(url.searchParams.get('key'),previewKey);
+            const file=url.searchParams.get('path');
+            assert.match(file,/^[A-Za-z0-9_./-]+$/);
+            const bytes=await readFile(join(root,plan,file));
+            const headers={'access-control-allow-origin':'*'};
+            if(file.endsWith('.html'))return route.fulfill({json:{html:bytes.toString('utf8')},headers});
+            return route.fulfill({contentType:types[file.split('.').at(-1)],body:bytes,headers});
+          }
           assert.equal(url.origin,'https://delivery.example','Browser uses isolated delivery files');
           const file = url.pathname.slice(1);
           if (file==='favicon.ico') return route.fulfill({status:204});
+          if(file==='website-preview.html')return route.fulfill({contentType:types.html,body:await readFile('website-preview.html')});
           assert.match(file,/^(one|semi|full)\/[A-Za-z0-9_./-]+$/);
           const bytes = await readFile(join(root,file));
           return route.fulfill({contentType:types[file.split('.').at(-1)],body:bytes});
@@ -109,6 +122,20 @@ async function main() {
           await page.locator('img').first().evaluate(image=>image.decode());
           await page.screenshot({path:join(screenshots,plan+'-delivery-'+width+'.png')});
         }
+        const privatePreview=origin+'website-preview.html?id=8100&key='+previewKey;
+        await page.goto(privatePreview,{waitUntil:'domcontentloaded'});
+        const inside=page.frameLocator('#view');
+        const anchor=plan==='full'?'本文へスキップ':plan==='semi'?'ライブ情報を見る':'公演情報を見る';
+        const hash=plan==='full'?'#main':plan==='semi'?'#schedule':'#live';
+        const jump=inside.getByRole('link',{name:anchor,exact:true});
+        await jump.waitFor({state:'attached'});
+        check(await jump.getAttribute('href')==='about:srcdoc'+hash,'Private preview keeps its internal anchor at '+width);
+        const iframe=page.frames().find(frame=>frame.parentFrame()===page.mainFrame());
+        await jump.evaluate(node=>node.click());
+        await iframe.waitForURL('about:srcdoc'+hash,{timeout:3000});
+        check(page.url()===privatePreview,'Internal link does not replace the private preview page');
+        check(await inside.locator('h1').textContent()===site.title,'The site stays loaded after in-page navigation');
+        check(!errors.length,plan+' private preview asset errors '+errors.join(', '));
         await context.close();
       }
     }

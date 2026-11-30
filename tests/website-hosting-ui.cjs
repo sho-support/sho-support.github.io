@@ -6,6 +6,7 @@ const {join}=require('node:path');
 const base='http://127.0.0.1:8765/',widths=[320,360,390,430,768,1366];
 const a='a'.repeat(32),b='b'.repeat(32),op='11111111-1111-4111-8111-111111111111';
 const formal='https://s8100.customer-sites.example/';
+const previewKey='r'.repeat(40),updateKey='m'.repeat(40),receivedAt='2026-11-30T16:15:00Z';
 const client=recovery=>`
  const a=${JSON.stringify(a)},b=${JSON.stringify(b)};
  const detail={site:{site_id:'8100',site_name:'ホームページ公開・復元の確認用サイト',status:'${recovery?'customer_review':'private'}',public_url:${JSON.stringify(formal)},preview_url:'',current_note:'確認用の仮データ',updated_at:'2026-11-12T01:00:00Z'},intake:{payload:{fields:{build_plan:'one'}}},activity:[],jobs:[],updates:[],reviewIssues:[],hosting:{provider:'cloudflare-r2',status:'${recovery?'unpublished':'private'}',public_url:${JSON.stringify(formal)},active_release:${recovery?'null':'a'},active_publication_id:${JSON.stringify(op)},active_operation_id:${recovery?JSON.stringify(op):'null'},releases:${recovery?'[]':"[{release_id:a,published_at:'2026-11-12T01:00:00Z'},{release_id:b,published_at:'2026-11-11T01:00:00Z'}]"}}};
@@ -21,7 +22,7 @@ const client=recovery=>`
   else if(action!=='admin_resend_publication')throw new Error('Unexpected mocked action '+action);
   return {ok:true,status:detail.site.status,public_url:detail.site.public_url};
  }
- export const websiteSupabase={functions:{invoke:async()=>{throw new Error('Unexpected legacy function invocation');}}};
+ export const websiteSupabase={functions:{invoke:async()=>{throw new Error('Unexpected legacy function invocation');}},storage:{from:()=>({uploadToSignedUrl:async()=>({error:null})})}};
 `;
 // Validate both generated ESM fixture variants before starting any browser.
 for(const recovery of [false,true])new Function(client(recovery).replace(/\bexport\s+/g,''));
@@ -38,13 +39,41 @@ async function inlineScreenshot(page,label,width){
   for(const width of widths){
    const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
    const external=[],errors=[];
+   let revisionReceived=false,revisionSends=0,uploadTickets=0;
+   const updateSends=[];
+   const updateAllowance=()=>({remaining:updateSends.length?7:8,limit:8,period:'paid_first_month',period_end:'2031-01-02T03:57:00Z',
+    latest:updateSends.length?{id:42,status:'pending_sho',received_at:receivedAt}:null});
    await context.route('**/*',async route=>{
     const request=route.request(),url=request.url();
     if(url===base+'website-client.js')return route.fulfill({status:200,contentType:'text/javascript',body:client(false)});
     if(url.startsWith(base)||url.startsWith('data:'))return route.continue();
     if(url==='https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-customer-access'){
      if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'}});
-     const body=request.postDataJSON();assert.equal(body.action,'review_load');assert.equal(body.site_id,'8100');
+     const body=request.postDataJSON();assert.equal(body.site_id,'8100');
+     const json=data=>route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
+     if(body.key===previewKey){
+      if(body.action==='review_revision'){
+       revisionSends++;revisionReceived=true;
+       assert.equal(body.release_id,a);
+       assert.equal(body.detail,'トップの案内文を変更してください。');
+       return route.abort('connectionreset');
+      }
+      assert.equal(body.action,'review_load');
+      return json(revisionReceived?{ok:true,revision_received_at:receivedAt}:{ok:true,release_id:a,site:{site_id:'8100',site_name:'制作確認用サイト',status:'customer_review'}});
+     }
+     if(body.key===updateKey){
+      if(body.action==='update_status')return json({ok:true,site:{site_name:'制作確認用サイト',status:'live'},analytics_available:false,update_allowance:updateAllowance()});
+      if(body.action==='signed_upload'){
+       uploadTickets++;
+       return json({path:'8100/secure-intake/gallery_photos/sample.png',token:'synthetic'});
+      }
+      assert.equal(body.action,'request_update');
+      updateSends.push(body);
+      if(updateSends.length===1)return route.abort('connectionreset');
+      assert.deepEqual(body,updateSends[0]);
+      return json({ok:true,request_id:42,category:'free_monthly',update_allowance:updateAllowance()});
+     }
+     assert.equal(body.action,'review_load');
      return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({ok:true,site:{site_id:'8100',site_name:'公開済みの確認用サイト',status:'live',public_url:formal,preview_url:formal},update_url:base+'website-update.html?id=8100&key='+'k'.repeat(40)})});
     }
     external.push(url);return route.abort();
@@ -75,9 +104,40 @@ async function inlineScreenshot(page,label,width){
    await page.goto(base+'website-customer-review.html?id=8100&prod=1&key='+'k'.repeat(40),{waitUntil:'domcontentloaded'});
    const update=page.getByRole('link',{name:'更新・管理画面を開く',exact:true});await update.waitFor({state:'visible'});
    check(new URL(await update.getAttribute('href')).searchParams.get('key')==='k'.repeat(40),'Published customer review links to the authenticated update page');
+   check((await page.locator('#reviewIntro').textContent()).includes('今後の更新依頼'),'The published screen explains its current actions');
    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Published review has no overflow at '+width);
    if(process.env.QA_SCREENSHOTS_DIR)await page.screenshot({path:join(process.env.QA_SCREENSHOTS_DIR,'hosting-review-'+width+'.png'),fullPage:true});
    await inlineScreenshot(page,'hosting-review',width);
+   const reviewUrl=base+'website-customer-review.html?id=8100&prod=1&key='+previewKey;
+   await page.goto(reviewUrl,{waitUntil:'domcontentloaded'});
+   await page.getByRole('button',{name:'修正を依頼する'}).click();
+   await page.getByRole('button',{name:'修正内容を送信'}).click();
+   check((await page.locator('#revisionStatus').textContent()).includes('入力してください'),'Empty note is explained beside the input');
+   await page.getByLabel('修正してほしい内容').fill('トップの案内文を変更してください。');
+   await page.getByRole('button',{name:'修正内容を送信'}).click();
+   await page.getByRole('heading',{name:'修正依頼を受け付けました'}).waitFor();
+   check(revisionSends===1,'A lost response recovers the receipt without a second mutation');
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#revisionReceivedAt').waitFor({state:'visible'});
+   check((await page.locator('#revisionReceivedAt').textContent()).includes('日本時間'),'The same private link keeps the timestamp after reload');
+   check(await page.locator('#approve,#sendRevision').count()===0,'A saved revision receipt has no controls for the previous proposal');
+   await page.goto(base+'website-update.html?id=8100&key='+updateKey,{waitUntil:'domcontentloaded'});
+   await page.getByText('更新枠 残り 8 / 8 回',{exact:true}).waitFor();
+   check((await page.locator('#account').textContent()).includes('初月の更新枠'),'Paid first month has its own expiry label');
+   await page.locator('#detail').fill('写真を1枚差し替えてください。');
+   await page.locator('#photos').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=','base64')});
+   check((await page.locator('#photoCount').textContent())==='1枚を選択中','The selected photo count is displayed in Japanese');
+   await page.locator('#send').click();
+   await page.waitForFunction(()=>document.getElementById('result').textContent.includes('入力は残っています'));
+   check((await page.locator('#detail').inputValue())==='写真を1枚差し替えてください。','A lost response preserves text');
+   await page.locator('#send').click();
+   await page.getByText('更新枠 残り 7 / 8 回',{exact:true}).waitFor();
+   check(updateSends.length===2&&uploadTickets===1,'Retry reuses one request identifier and its uploaded photo');
+   check((await page.locator('#recentSummary').textContent()).includes('受付 #42'),'The received request is visible after sending');
+   check((await page.locator('#detail').inputValue())==='','The next update starts with a clean form');
+   check((await page.locator('#photoCount').textContent())==='未選択','The photo status resets for the next update');
+   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Update form has no overflow at '+width);
+   if(process.env.QA_SCREENSHOTS_DIR)await page.screenshot({path:join(process.env.QA_SCREENSHOTS_DIR,'hosting-update-'+width+'.png'),fullPage:true});
    check(!errors.length,'No JavaScript page errors: '+errors.join(';'));
    check(external.every(url=>url==='https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js'),'No real external service request');
    await context.close();

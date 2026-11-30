@@ -135,6 +135,10 @@ jobs:
           HOSTING_QA_DATABASE_URL: postgres://hosting_qa:synthetic-ci-password-only@127.0.0.1:5432/sho_hosting_qa
           HOSTING_QA_PG_CONTAINER: ${{ job.services.postgres.id }}
         run: npm run test:db
+      - name: Verify the order journey and simultaneous update requests on PostgreSQL 17
+        env:
+          HOSTING_QA_DATABASE_URL: postgres://hosting_qa:synthetic-ci-password-only@127.0.0.1:5432/sho_hosting_qa
+        run: node --experimental-vm-modules --test tests/hosting-routes.integration.mjs
   sales-regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

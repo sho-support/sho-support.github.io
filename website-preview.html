@@ -22,12 +22,6 @@ const u=new URL(location.href),id=u.searchParams.get('id')||'',key=u.searchParam
 const path=u.searchParams.get('path')||'index.html';
 const edge='https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-preview';
 const api=(file)=>edge+'?id='+encodeURIComponent(id)+'&key='+encodeURIComponent(key)+'&path='+encodeURIComponent(file);
-function safeLocal(raw){
- try{
-  const target=new URL(raw,location.href),base=new URL(edge);
-  return target.origin===base.origin&&target.pathname===base.pathname&&target.searchParams.get('id')===id&&target.searchParams.get('key')===key;
- }catch{return false}
-}
 function sourcePath(raw){
  const value=String(raw||'').trim().replaceAll('&amp;','&');
  if(!value||/^(?:data:|blob:|#|javascript:|mailto:|tel:)/i.test(value))return null;
@@ -80,8 +74,13 @@ try{
  // Open other generated HTML pages in a separate signed preview tab.
  // Otherwise they would nest a second preview shell inside this sandboxed iframe.
  for(const a of doc.querySelectorAll('a[href]')){
+  const href=a.getAttribute('href').trim();
+  if(href.startsWith('#')){
+   a.setAttribute('href','about:srcdoc'+href);
+   continue;
+  }
   try{
-   const link=new URL(a.getAttribute('href')||'',location.href);
+   const link=new URL(href,location.href);
    if(link.origin===location.origin && link.pathname==='/website-preview.html' &&
       link.searchParams.get('id')===id && link.searchParams.get('key')===key){
      a.setAttribute('target','_blank');

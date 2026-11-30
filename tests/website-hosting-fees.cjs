@@ -136,14 +136,25 @@ async function checkShareImages(page, check, outputDir) {
   check(await page.locator('#term_data').inputValue()===expectedData,'Only the unapproved standard data draft changes');
   const expectedCancellation=previousApproval||customDraft?savedTerms.cancellation:disclosure;
   check(await page.locator('#term_cancellation').inputValue()===expectedCancellation,'Only an unapproved standard draft is updated to match the disclosure');
-  await page.locator('#saveDraft').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('下書きを保存'));
+  if(previousApproval){
+   check((await page.locator('#saveDraft').innerText()).includes('見積りを停止'),'The active policy labels the effect of a draft save');
+   page.once('dialog',dialog=>dialog.dismiss());
+   await page.locator('#saveDraft').click();
+   check(await page.evaluate(()=>window.__settingsCalls.every(x=>x.action!=='admin_save_sales_settings')),'Closing the confirmation leaves approved sales untouched');
+   page.once('dialog',dialog=>dialog.accept());
+  }
+  await page.locator('#saveDraft').click();await page.waitForFunction(()=>document.querySelector('#saveResult').textContent.includes('下書きを保存'));
   const savedDraft=await page.evaluate(()=>window.__settingsCalls.find(x=>x.action==='admin_save_sales_settings'));
   check(savedDraft.enable===false&&savedDraft.terms.cancellation===expectedCancellation,'Saving the draft keeps the reviewed cancellation text without activating sales');
   check(savedDraft.terms.data===expectedData,'Saving preserves the reviewed retention terms');
-  await page.locator('#enablePolicy').click();check((await page.locator('#status').innerText()).includes('3つの確認'),'Explicit attestations required');
+  await page.locator('#enablePolicy').click();check((await page.locator('#saveResult').innerText()).includes('3つの確認'),'Explicit attestations required beside the save button');
   for(const [id,value]of Object.entries({legal_name:'画面試験事業者',address:'検証県検証市検証区1-2-3',phone:'000-1234-5678',contact:'qa@example.test',bank_message:'画面試験銀行・支店・普通1234567・試験名義',backup_reference:'画面試験のみの確認記録20261113'}))await page.locator('#'+id).fill(value);
   for(const id of ['confirm_terms','confirm_disclosure','confirm_backup'])await page.locator('#'+id).check();
-  await page.locator('#enablePolicy').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('確認した販売条件を保存'));
+  await page.locator('#phone').fill('000-1234-1234');
+  check(await page.locator('#confirm_terms').isChecked()&&!(await page.locator('#confirm_disclosure').isChecked()),'Changing the phone requires a new identity check without clearing other attestations');
+  await page.locator('#confirm_disclosure').check();
+  await page.locator('#enablePolicy').click();await page.waitForFunction(()=>document.querySelector('#saveResult').textContent.includes('確認した販売条件を保存'));
+  check(await page.locator('.tick input:checked').count()===0,'A later change starts with fresh attestations');
   check(await page.evaluate(()=>window.__settingsCalls.filter(x=>x.action==='admin_save_sales_settings').length===2),'Only deliberate draft and approval saves');
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),'Setup form fits '+width);
   check(errors.length===0,'No script failures: '+errors.join(';'));
@@ -170,6 +181,12 @@ async function checkShareImages(page, check, outputDir) {
   check(await page.locator('#nLine').innerText()==='0'&&await page.locator('#nPay').innerText()==='0'&&await page.locator('#nDone').innerText()==='0','Test fixture is excluded from real order counts');
   check(await page.locator('[data-line-test] a').getAttribute('href')==='readiness.html','Test fixture links back to its receipt test');
   check(await page.locator('[data-line-test] a').evaluate(el=>el.getBoundingClientRect().height>=44),'Receipt test link keeps a comfortable mobile touch target');
+  await page.locator('#orderSearch').fill('9999');
+  check(await page.locator('[data-line-test]').isHidden(),'Order search handles the LINE test fixture without a site ID');
+  check((await page.locator('#visibleCount').innerText()).includes('0件の注文'),'Search count distinguishes business orders from the fixture');
+  await page.locator('#orderSearch').fill('9000001001');
+  check((await page.locator('#visibleCount').innerText()).includes('LINEテスト1件'),'The fixture remains findable by its own order number');
+  check(await page.locator('#bankMessage').count()===0,'The sales preparation screen is the single place to enter a bank account');
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),'Test order fits '+width);
   check(errors.length===0,'No test-order script failures: '+errors.join(';'));
   if(process.env.QA_SCREENSHOTS_DIR)await page.screenshot({path:join(process.env.QA_SCREENSHOTS_DIR,'line-test-order-'+width+'.png'),fullPage:true});

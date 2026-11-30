@@ -32,10 +32,15 @@ create table public.website_hosting_releases (
   created_at timestamptz not null default now(),
   approved_at timestamptz,
   published_at timestamptz,
+  revision_received_at timestamptz,
+  revision_receipt_key_hash text check (revision_receipt_key_hash ~ '^[a-f0-9]{64}$'),
   primary key (site_id,release_id),
   unique (site_id,job_id)
 );
 create index website_hosting_releases_job_idx on public.website_hosting_releases(job_id);
+create unique index website_hosting_revision_receipt_idx
+  on public.website_hosting_releases(site_id,revision_receipt_key_hash)
+  where revision_receipt_key_hash is not null;
 create table public.website_hosting_operations (
   operation_id uuid primary key check (operation_id::text ~ '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'),
   fence_id uuid not null unique default gen_random_uuid(),
@@ -70,6 +75,10 @@ create table public.website_hosting_outbox (
 );
 create index website_hosting_outbox_pending_idx on public.website_hosting_outbox(created_at) where state='pending';
 create index website_hosting_outbox_site_idx on public.website_hosting_outbox(site_id);
+
+alter table public.website_update_requests add column client_request_id uuid;
+create unique index website_hosting_update_request_once_idx
+  on public.website_update_requests(site_id,client_request_id) where client_request_id is not null;
 
 alter table public.website_hosting_urls enable row level security;
 alter table public.website_hosting_sites enable row level security;
@@ -308,13 +317,16 @@ begin
   end if;
   insert into public.website_jobs(site_id,kind,status,instruction,payload)
     values(p_site,'customer_revision','queued',trim(p_note),jsonb_build_object('source','cloudflare_frozen_review','release_id',p_release)) returning * into j;
+  update public.website_hosting_releases
+    set revision_received_at=now(),revision_receipt_key_hash=s.review_access_token_hash
+    where site_id=p_site and release_id=p_release;
   perform set_config('sho.hosting_protocol','1',true);
   update public.website_sites set status='building',customer_approved=false,review_access_token_hash=null,
     current_note='お客様から修正依頼。再作成中。' where site_id=p_site;
   perform set_config('sho.hosting_protocol','0',true);
   insert into public.website_activity(site_id,actor_type,actor_user_id,action,detail,payload)
     values(p_site,case when p_user is null then 'customer_line' else 'customer' end,p_user,'customer_revision_requested',trim(p_note),jsonb_build_object('job_id',j.id,'release_id',p_release));
-  return jsonb_build_object('site_id',p_site,'status','building','job_id',j.id);
+  return jsonb_build_object('site_id',p_site,'status','building','job_id',j.id,'revision_received_at',now());
 end $$;
 
 create function public.website_hosting_finalize(p_operation uuid,p_pointer jsonb,p_fenced boolean default false) returns jsonb
@@ -502,6 +514,66 @@ begin
 end $$;
 create trigger website_hosting_guard_issue before insert or update on public.website_review_issues
   for each row execute function public.website_hosting_guard_issue();
+
+create function public.website_hosting_update_allowance(p_site text) returns jsonb
+language plpgsql stable security invoker set search_path='' as $$
+declare s public.website_sites%rowtype; t public.website_update_requests%rowtype; v_paid boolean;
+  v_month timestamp; v_start timestamptz; v_end timestamptz; v_used integer;
+begin
+  select * into strict s from public.website_sites where site_id=p_site;
+  select * into t from public.website_update_requests where site_id=p_site order by created_at desc,id desc limit 1;
+  if s.update_free_until is null or s.update_free_until<=now() then
+    return jsonb_build_object('remaining',0,'period',null,'latest',
+      case when t.id is not null then jsonb_build_object('id',t.id,'status',t.status,'received_at',t.created_at) end);
+  end if;
+  select coalesce(plan='one' and selections->'commercial_quote'->'snapshot'->>'update_initial_fee_jpy'='7000',false)
+    into v_paid from public.website_orders where site_id=p_site;
+  v_month=date_trunc('month',now() at time zone 'Asia/Tokyo');
+  v_start=case when v_paid then s.published_at else v_month at time zone 'Asia/Tokyo' end;
+  v_end=case when v_paid then s.update_free_until
+    else least(s.update_free_until,(v_month+interval '1 month') at time zone 'Asia/Tokyo') end;
+  select count(*) into v_used from public.website_update_requests
+    where site_id=p_site and billing_category='free_monthly' and status<>'cancelled' and created_at>=v_start;
+  return jsonb_build_object('remaining',greatest(0,8-v_used),'limit',8,
+    'period',case when v_paid then 'paid_first_month' else 'calendar_month' end,'period_end',v_end,
+    'latest',case when t.id is not null then jsonb_build_object('id',t.id,'status',t.status,'received_at',t.created_at) end);
+end $$;
+
+create function public.website_hosting_submit_update(p_site text,p_key_hash text,p_request uuid,p_note text,p_files jsonb) returns jsonb
+language plpgsql security invoker set search_path='' as $$
+declare s public.website_sites%rowtype; t public.website_update_requests%rowtype; v_category text; v_reused boolean;
+begin
+  select * into strict s from public.website_sites where site_id=p_site for update;
+  if p_key_hash is null or not exists(select 1 from public.website_orders
+    where site_id=p_site and customer_access_token_hash=p_key_hash) then
+    raise exception 'Update access required' using errcode='42501';
+  end if;
+  if p_request is null or p_note is null or length(trim(p_note)) not between 3 and 5000
+    or jsonb_typeof(p_files) is distinct from 'object' then raise exception 'Invalid update request'; end if;
+  select * into t from public.website_update_requests where site_id=p_site and client_request_id=p_request;
+  v_reused=found;
+  if v_reused then
+    if t.request_note is distinct from p_note or t.files is distinct from p_files then
+      raise exception 'Update retry differs from the recorded request' using errcode='23505';
+    end if;
+  else
+    if s.status<>'live' then raise exception 'Update requests are not open' using errcode='55000'; end if;
+    if (select count(*) from public.website_update_requests where site_id=p_site and created_at>=now()-interval '1 hour')>=5 then
+      raise exception 'Too many recent update requests' using errcode='54000';
+    end if;
+    v_category=case
+      when (public.website_hosting_update_allowance(p_site)->>'remaining')::integer>0 then 'free_monthly'
+      when s.adjustment_free_until>now() then 'free_adjustment_review'
+      else 'estimate_required' end;
+    insert into public.website_update_requests(site_id,request_note,files,billing_category,status,client_request_id)
+      values(p_site,p_note,p_files,v_category,'pending_sho',p_request) returning * into t;
+    insert into public.website_activity(site_id,actor_type,action,detail,payload)
+      values(p_site,'customer_line','update_requested','更新依頼 #'||t.id||' / '||left(p_note,1800),
+        jsonb_build_object('update_request_id',t.id,'billing_category',v_category));
+  end if;
+  return jsonb_build_object('request_id',t.id,'category',t.billing_category,'status',t.status,'reused',v_reused,
+    'update_allowance',public.website_hosting_update_allowance(p_site));
+end $$;
 
 -- Explicit EXECUTE grants override Postgres' PUBLIC function default.
 do $$ declare f record; begin

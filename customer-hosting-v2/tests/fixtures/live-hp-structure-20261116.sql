@@ -1,4 +1,5 @@
 -- Inspected 2026-11-16 JST: 88 columns and 32 constraints from 10 live HP tables.
+-- Rechecked 2026-12-01 JST: adds the existing update request table's 8 columns and 4 constraints.
 -- Metadata only: no hosted rows, personal information, keys or Auth records.
 -- Auth is a minimal synthetic FK stub; Storage is supplied separately.
 -- Historical indexes, RLS policies and triggers are not reproduced by this fixture.
@@ -117,6 +118,17 @@ create table public."website_sites"(
   "update_free_until" timestamp with time zone,
   "preview_branch" text
 );
+create table public.website_update_requests (
+  id bigint generated always as identity primary key,
+  site_id text not null,
+  request_note text not null,
+  files jsonb not null default '{}'::jsonb,
+  billing_category text not null check (billing_category in ('free_monthly','free_adjustment_review','estimate_required')),
+  status text not null default 'pending_sho' check (status in ('pending_sho','queued','building','completed','cancelled')),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz
+);
+create index website_update_requests_site_date on public.website_update_requests(site_id,created_at desc);
 alter table public."website_activity" add constraint "website_activity_pkey" PRIMARY KEY (id);
 alter table public."website_admins" add constraint "website_admins_pkey" PRIMARY KEY (user_id);
 alter table public."website_intakes" add constraint "website_intakes_pkey" PRIMARY KEY (site_id);
@@ -138,6 +150,7 @@ alter table public."website_sites" add constraint "website_sites_live_path_check
 alter table public."website_sites" add constraint "website_sites_offline_path_check" CHECK (offline_path = ANY (ARRAY['/'::text, '/docs'::text]));
 alter table public."website_sites" add constraint "website_sites_pkey" PRIMARY KEY (site_id);
 alter table public."website_sites" add constraint "website_sites_status_check" CHECK (status = ANY (ARRAY['request_waiting'::text, 'building'::text, 'sho_review'::text, 'customer_review'::text, 'live'::text, 'private'::text, 'improving_private'::text]));
+alter table public.website_update_requests add constraint website_update_requests_site_id_fkey foreign key (site_id) references public.website_sites(site_id) on delete cascade;
 alter table public."website_activity" add constraint "website_activity_actor_user_id_fkey" FOREIGN KEY (actor_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public."website_activity" add constraint "website_activity_site_id_fkey" FOREIGN KEY (site_id) REFERENCES website_sites(site_id) ON DELETE CASCADE;
 alter table public."website_admins" add constraint "website_admins_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
@@ -150,5 +163,6 @@ alter table public."website_review_issues" add constraint "website_review_issues
 alter table public."website_site_users" add constraint "website_site_users_site_id_fkey" FOREIGN KEY (site_id) REFERENCES website_sites(site_id) ON DELETE CASCADE;
 alter table public."website_site_users" add constraint "website_site_users_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 grant select,insert,update on public."website_activity",public."website_admins",public."website_intakes",public."website_jobs",public."website_line_links",public."website_orders",public."website_review_issues",public."website_settings",public."website_site_users",public."website_sites" to service_role;
+grant select,insert,update on public.website_update_requests to service_role;
 grant usage,select on all sequences in schema public to service_role;
 

@@ -2,7 +2,7 @@
 
 本書は実行準備であり、切替完了の記録ではない。対象は `tyhymvgjkoebetyypspj` のHP販売だけ。バンド、他の販売サービス、TrendBlog、現在のDNSを一括で変更しない。
 
-実環境の最新照合、Authの隔離復旧、復元DBでのmigration検査は[保全と切替の記録](SALES_RECOVERY_AND_CUTOVER_20261119.md)を参照。商用配備と切替直前の照合は、前払いの通知と納品画面を見直した[11月30日の切替候補](../sales-hosting/release-candidate-20261130-reviewed.json)を基準にする。[11月26日候補](../sales-hosting/release-candidate-20261126.json)に復元の販売条件とカード更新のお知らせの検証を記録している。
+実環境の最新照合、Authの隔離復旧、復元DBでのmigration検査は[保全と切替の記録](SALES_RECOVERY_AND_CUTOVER_20261119.md)を参照。商用配備と切替直前の照合は[12月1日の切替候補](../sales-hosting/release-candidate-20261201-usability.json)を基準にする。前払いの通知と納品画面を見直した[11月30日の候補](../sales-hosting/release-candidate-20261130-reviewed.json)、復元とカード更新のお知らせを検証した[11月26日の候補](../sales-hosting/release-candidate-20261126.json)も記録として残す。
 
 ## 固定した候補
 
@@ -11,6 +11,13 @@
 - [release-candidate.json](../sales-hosting/release-candidate.json) に、コミット `c3c3af8114773a22b3f4d442dc0888908d02ee1e` の6関数・依存を含む37ファイル・3migrationのSHAを記録。候補はローカルの全該当ファイルをGitHubの同一コミットと照合したもの。接続テストの分離修正後、現行のcustomer-accessはv55となったため、その配備SHAも候補manifestの切替前照合へ更新。過去のプレビュー配備を本番切替済みと扱わない。
 - JWT設定は `website-api` と `website-worker` がtrue、`website-customer-access`、`website-order-api`、`website-preview`、`website-sales-setup`、`website-line-webhook` がfalse。本人・管理者の確認やLINEの署名確認は担当する関数内で行う。
 - 販売画面の確認先は [販売プレビュー](https://sho-web-support-preview.zodiac-suu.workers.dev)。11月30日にトップの制作事例を枠いっぱいに表示する修正を反映した。6画面幅で表示を確認し、管理画面・無料試作・販売条件を含め、実配信の静的63項目、5 APIの事前通信と認証・入力拒否、署名なしWebhookの401を確認した。[販売プレビューの配備記録](../sales-hosting/preview-deployment.json)・[実環境の配備検証](https://github.com/sho-support/sho-support.github.io/actions/runs/46415735435)
+
+## 12月1日の画面と受け付けの確認（JST）
+
+- 注文管理で見積り準備・同意待ち・入金待ちを区別し、注文を開くと次の作業が分かるようにした。LINEテストが同じ一覧にある場合も注文IDで検索できる。販売準備設定では3つの確認項目を明示し、対象の入力を変更した場合はチェックを外す。承認済みの条件を下書きに戻す操作には確認を表示する。
+- 3プランの制作ファイルを使い、6画面幅で納品前の個別プレビュー内のリンクを検査した。修正依頼は、送信直後に通信が切れても元の確認URLで受付時刻を読める。元の制作案の閲覧・承認は停止する。
+- 公開後の更新フォームに、更新枠の残りと期限、直近の依頼、添付写真の枚数を表示した。同じ入力の再送では受付を重複させず、更新枠の最後の1回に2件が同時に届いた場合も無料枠として受け付けるのは1件。隔離したPostgreSQLで記録を照合した。
+- [無料試作](https://sho-web-support-preview.zodiac-suu.workers.dev/website-template-preview.html?trial=1)では、サイト名・紹介文・写真を使って見た目を確認し、画像を保存できる。正式注文から制作・納品までの試験は、商用切替の手順に従う。
 
 ## 11月30日の切替前確認（JST）
 

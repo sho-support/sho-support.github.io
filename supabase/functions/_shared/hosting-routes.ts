@@ -99,10 +99,19 @@ export async function handleHostingAction({req,body,admin,user,dependencies:d}:a
       if(action==='review_load'){
         const order=await one(admin,'website_orders','site_id',siteId);
         const published=s.published_at&&keyHash===order?.customer_access_token_hash;
-        if(!published&&(s.status!=='customer_review'||keyHash!==s.review_access_token_hash))return d.json({error:'確認URLが無効です。LINEで届いた最新のURLをご利用ください。'},403);
-        const update=published?hostedCustomerLink('website-update.html',siteId,key):null;
+        const reviewing=s.status==='customer_review'&&keyHash===s.review_access_token_hash;
+        if(!published&&!reviewing){
+          const {data:receipt,error}=await admin.from('website_hosting_releases').select('revision_received_at')
+            .eq('site_id',siteId).eq('revision_receipt_key_hash',keyHash).maybeSingle();
+          if(error)throw error;
+          if(receipt?.revision_received_at)return d.json({ok:true,revision_received_at:receipt.revision_received_at});
+          return d.json({error:'確認URLが無効です。LINEで届いた最新のURLをご利用ください。'},403);
+        }
+        const publicAvailable=published&&h.status==='live';
+        const update=publicAvailable&&s.status==='live'?hostedCustomerLink('website-update.html',siteId,key):null;
+        const previewUrl=publicAvailable?h.public_url:reviewing?hostedCustomerLink('website-preview.html',siteId,key):null;
         return d.json({ok:true,site:{site_id:siteId,site_name:s.site_name,status:s.status,updated_at:s.updated_at,
-          customer_approved:!!s.customer_approved,public_url:h.public_url,preview_url:published?h.public_url:hostedCustomerLink('website-preview.html',siteId,key)},
+          customer_approved:!!s.customer_approved,public_url:publicAvailable?h.public_url:null,preview_url:previewUrl},
           release_id:published?h.active_release:h.pending_release,update_url:update});
       }
       const reviewAction=portal?body.review_action:action==='review_approve'?'approve':'revision';
@@ -119,7 +128,7 @@ export async function handleHostingAction({req,body,admin,user,dependencies:d}:a
       const r=await hostingRpc(admin,'request_revision',{p_site:siteId,p_release:release,p_note:detail,p_key_hash:keyHash,p_user:portal?user.id:null});
       EdgeRuntime.waitUntil(d.triggerWebsiteWorker(siteId).catch(()=>{}));
       try{await d.notifyOwner('【修正依頼】SITE ID '+siteId+'\n'+detail.slice(0,1200));}catch{/* Saved revision does not disappear if the notice fails. */}
-      return d.json({ok:true,status:r.status});
+      return d.json({ok:true,status:r.status,revision_received_at:r.revision_received_at});
     }
     if(action==='admin_secure_preview'){
       if(!h.pending_release)return d.json({error:'検査済みの制作案がまだありません。'},409);

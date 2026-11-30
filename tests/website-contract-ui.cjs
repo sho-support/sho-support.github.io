@@ -43,6 +43,7 @@ const client=ready=>`
     check(await page.locator('[data-activate]').count()===0,'Activation requires recorded customer acceptance');
     check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No horizontal overflow at '+width);
     check(await page.locator('header .back').evaluateAll(els=>els.every(e=>e.getBoundingClientRect().width>=e.textContent.trim().length*7)),'Navigation links keep enough width to remain readable');
+    check(await page.locator('#nQuote').innerText()==='1'&&await page.locator('#nPay').innerText()==='0','An unsent quotation has its own work queue');
     if(!ready){
      check(await page.locator('[data-quote]').isDisabled(),'Unapproved policy blocks final quotations');
      check((await page.locator('#commercialStatus').innerText()).includes('未承認'),'Blocked reason is visible');
@@ -56,6 +57,7 @@ const client=ready=>`
      await page.waitForFunction(()=>document.querySelector('[data-quote]')?.disabled&&document.querySelector('[data-contract]'));
      check(dialogs.some(x=>x.includes('22,000円（税込')),'Operator confirms the exact itemized initial total');
      check(await page.locator('[data-activate]').count()===0,'Sent quote alone does not enable activation');
+     check(await page.locator('#nConsent').innerText()==='1'&&await page.locator('#nPay').innerText()==='0','Sent quote awaits consent before it is counted as awaiting payment');
      check(await page.locator('.order-card').evaluate(el=>el.open),'The active order stays expanded after saving the quotation');
      check(await page.locator('[data-delivery-terms]').inputValue()==='1サイト・1ページを制作。全素材受領と入金確認から14日以内に初回案を提出します。','Frozen delivery terms remain visible');
      check(await page.locator('[data-delivery-days]').inputValue()==='14','Frozen delivery days remain visible');
@@ -72,6 +74,7 @@ const client=ready=>`
       for(let i=0;i<n;i++)console.log('SHO_UI_IMAGE contract-orders-'+width+' '+i+'/'+n+' '+s.slice(i*8000,(i+1)*8000));
      }
      await page.locator('[data-accept-contract]').click();await page.waitForFunction(()=>document.querySelector('[data-activate]')?.disabled===false);
+     check(await page.locator('#nPay').innerText()==='1','Only the accepted quotation enters the payment queue');
      const calls=await page.evaluate(()=>window.__contractCalls);
      check(calls.filter(x=>x.action==='admin_send_final_quote').length===1,'One quote is sent');
      check(calls.filter(x=>x.action==='admin_record_contract_acceptance').length===1,'One exact acceptance is recorded');
