@@ -63,11 +63,18 @@ jobs:
           python - <<'PY'
           import sys,json
           from pathlib import Path
+          from datetime import datetime, timezone
           sys.path.insert(0,'portal-tools')
           from prepare_live import merge_feed
           p=Path('portal-assets/rakuten-feed.json')
           editorial=json.loads(p.read_text())
-          p.write_text(json.dumps(merge_feed(json.loads(Path('/tmp/monoyori-current-feed.json').read_text()),editorial),ensure_ascii=False,indent=2))
+          current=json.loads(Path('/tmp/monoyori-current-feed.json').read_text())
+          now=datetime.now(timezone.utc)
+          if not 0 <= (now-datetime.fromisoformat(current['updated_at'])).total_seconds() <= 23*3600:
+              raise SystemExit('Current API feed is stale; do not publish old offers')
+          if not current.get('items') or any(datetime.fromisoformat(x['expires_at']) <= now for x in current['items']):
+              raise SystemExit('Current API feed contains expired offers')
+          p.write_text(json.dumps(merge_feed(current,editorial),ensure_ascii=False,indent=2))
           # This origin has not been registered for the separate A8 programme.
           Path('portal-assets/a8-approved.json').write_text('{"items":[]}')
           PY
