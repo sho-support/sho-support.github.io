@@ -63,7 +63,10 @@ Deno.serve(async(req)=>{
 
   const checked=validBody(body);
   if(!checked) return json({error:'注文内容と公開維持費への確認を見直し、画面を再読み込みしてください。'},400);
-  if(origin===CLOUDFLARE_SALES_ORIGIN&&!cloudflareHostingEnabled()){
+  const hosted=cloudflareHostingEnabled();
+  const intake=Deno.env.get('WEBSITE_ORDER_INTAKE_OPEN');
+  // Moving the delivery backend must not open public intake before verification.
+  if(intake==='false'||(hosted?intake!=='true':origin===CLOUDFLARE_SALES_ORIGIN)){
     return json({error:'現在、受付開始に向けた最終確認中です。',code:'sales_release_pending'},409);
   }
   const v=checked;

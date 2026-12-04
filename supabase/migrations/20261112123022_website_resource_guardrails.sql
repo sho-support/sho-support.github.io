@@ -9,7 +9,7 @@ create table public.website_resource_limits (
   ai_site_month_micro_usd bigint not null default 4000000 check(ai_site_month_micro_usd between 1 and 100000000),
   ai_day_micro_usd bigint not null default 3000000 check(ai_day_micro_usd between 1 and 100000000),
   ai_month_micro_usd bigint not null default 10000000 check(ai_month_micro_usd between 1 and 100000000),
-  pricing_checked_on date not null default date '2026-11-12'
+  pricing_checked_on date not null default date '2026-12-04'
 );
 insert into public.website_resource_limits(id) values(true);
 create table public.website_upload_reservations (

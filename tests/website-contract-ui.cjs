@@ -81,18 +81,34 @@ const client=ready=>`
      check(calls.find(x=>x.action==='admin_record_contract_acceptance').quote_fingerprint==='a'.repeat(64),'Acknowledgement is bound to the frozen quote hash');
      check(!calls.some(x=>x.action==='admin_activate_order'),'Recording acceptance does not itself confirm bank payment');
      const deposit=page.locator('[data-activate]');
+     const feedback=page.locator('[data-payment-feedback]');
+     check((await page.locator('.payment-expected').textContent()).includes('22,000円'),'The expected total remains visible while entering the transfer');
      await deposit.click();
-     check(dialogs.some(x=>x.includes('実際の入金日と受領額')),'The actual receipt date and amount are required');
+     check(await feedback.isVisible()&&(await feedback.textContent()).includes('実際の入金日'),'The actual receipt date is required and explained beside the form');
+     await page.locator('[data-received-on]').fill('2026-11-12');
+     await deposit.click();
+     check((await feedback.textContent()).includes('見積りの送信日より前'),'A transfer before the quote was sent is handled individually');
+     await page.locator('[data-received-on]').fill('2026-11-21');
+     await deposit.click();
+     check((await feedback.textContent()).includes('支払期限を過ぎています'),'A late transfer cannot proceed through ordinary activation');
      await page.locator('[data-received-on]').fill('2026-11-14');
-     await page.locator('[data-received-amount]').fill('21999');
+     await page.keyboard.press('Escape');
+     const amountInput=page.locator('[data-received-amount]');
+     await amountInput.click();
+     await amountInput.fill('21999');
+     check(await amountInput.inputValue()==='21999','The entered amount stays in the field at '+width+'px');
      await deposit.click();
-     check(dialogs.some(x=>x.includes('見積りの合計が一致しません')),'The operator cannot confirm an incorrect received total');
-     await page.locator('[data-received-amount]').fill('22000');
+     check((await feedback.textContent()).includes('見積りの合計が一致しません'),'The operator cannot confirm an incorrect received total');
+     check(await page.locator('[data-received-amount]').getAttribute('aria-invalid')==='true','The invalid amount field is identified');
+     if(process.env.QA_SCREENSHOTS_DIR&&width===390)await page.locator('[data-payment-form]').screenshot({path:join(process.env.QA_SCREENSHOTS_DIR,'contract-payment-390.png')});
+     await amountInput.fill(width===390?'２２，０００':'22,000');
      await page.locator('[data-notice-method]').selectOption('line_download');
      await deposit.click();
-     check(dialogs.some(x=>x.includes('電子交付を別途承諾')),'Digital delivery requires its own consent');
-     if(width===390){
+     check((await feedback.textContent()).includes('電子交付を別途承諾'),'Digital delivery requires its own consent');
+     check(await page.evaluate(()=>!window.__contractCalls.some(x=>x.action==='admin_activate_order')),'Invalid entries never submit a payment');
+     if(width===390||width===430){
       await page.locator('[data-notice-reference]').fill('試験のみ：電子交付の方法への同意返信');
+      if(width===430)await page.locator('[data-notice-method]').selectOption('paper');
       await deposit.click();
       const saveNotice=page.locator('[data-download-payment]');
       await saveNotice.waitFor();
@@ -100,7 +116,8 @@ const client=ready=>`
       await saveNotice.click();
       check((await file).suggestedFilename()==='SHO-受領・承諾通知書.txt','An actual receipt file can be saved from an activated order');
       const recorded=await page.evaluate(()=>window.__contractCalls.find(x=>x.action==='admin_activate_order'));
-      check(recorded.received_amount===22000&&recorded.received_on==='2026-11-14'&&recorded.notice_method==='line_download','The operator submits the actual deposit and selected method together');
+      check(recorded.received_amount===22000&&recorded.received_on==='2026-11-14'&&recorded.notice_method===(width===390?'line_download':'paper'),'The operator submits the actual deposit and selected method together');
+      check(width===390?recorded.notice_consent_reference.length>=8:recorded.notice_consent_reference==='','Switching back to paper discards the electronic consent from the submission');
      }else{
       await page.locator('[data-cancel-unpaid]').click();
       await page.locator('.order-card[data-stage="cancelled"]').waitFor();

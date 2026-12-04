@@ -58,7 +58,7 @@ test('actual order, signed LINE receipt, review and publication handlers share o
     SUPABASE_URL:'https://fixtureproject.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'synthetic-not-a-real-key',LINE_OWNER_USER_ID:'U_FAKE_OWNER'};
   const users={admin:{id:ADMIN},customer:{id:CUSTOMER},stranger:{id:STRANGER}};
   let orderNumber;
-  const intake=await edgeHarness({slug:'website-order-api/index.ts',users,env,
+  const intake=await edgeHarness({slug:'website-order-api/index.ts',users,env:{...env,WEBSITE_ORDER_INTAKE_OPEN:'true'},
     admin:{...admin,rpc:(name,args)=>name==='next_website_order_number'?{data:orderNumber,error:null}:admin.rpc(name,args)}});
   const access=await edgeHarness({slug:'website-customer-access/index.ts',admin,bucket:raw,users,env});
   const authorization=await edgeHarness({slug:'_shared/website.ts',admin,legacyHelper:true});

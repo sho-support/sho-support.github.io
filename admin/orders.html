@@ -17,7 +17,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(5,5,6,.95);border-bottom
 .head{flex-wrap:wrap;padding:10px 0;gap:7px}.head .brand{font-size:.9rem}.head>div{flex-wrap:wrap;gap:12px!important}.head .back{display:inline-flex;align-items:center;min-height:32px;white-space:nowrap}
 [data-acceptance-reference]{display:block;width:100%;min-height:44px;margin:6px 0 10px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#070709;color:#fff;font:inherit}
 @media(max-width:600px){.head{display:block}.head>div{margin-top:3px;justify-content:space-between}.head .brand{font-size:.85rem}.head .back{font-size:.69rem}}
- .payment-form{display:grid;gap:8px}.payment-form label{display:grid;gap:4px}.payment-form label[hidden]{display:none}.payment-form input,.payment-form select{min-width:0;width:100%;max-width:100%;min-height:44px}
+ .payment-form{display:grid;gap:8px;text-align:left}.payment-form label{display:grid;gap:4px;color:var(--text);font-size:.8rem}.payment-form label[hidden]{display:none}.payment-form input,.payment-form select{min-width:0;width:100%;max-width:100%;min-height:44px;font-size:16px}.payment-form [aria-invalid=true]{border-color:#ff95a2}.payment-expected{margin:0;color:var(--soft);font-size:.8rem}.payment-feedback{margin:0;padding:9px 11px;border-left:3px solid #fa7c91;background:#251619;color:#ffccd4;font-size:.82rem;overflow-wrap:anywhere}
 .summary{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
 .next-step{margin:2px 0 12px;padding:9px 11px;border-radius:8px;background:#24211a;color:#f5e8cc;font-size:.84rem;line-height:1.5}
 .error[role=status]{font-size:.83rem}
@@ -61,6 +61,7 @@ import {savePaymentNotice} from '../website-payment-notice.js';
    if(error)throw error;if(data?.error)throw new Error(data.error);return data;
  }
  const fmt=d=>d?new Date(d).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+ const jstDate=d=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(d);
 
  function applyFilters(){
    const term=document.getElementById('orderSearch').value.trim().toUpperCase();
@@ -157,12 +158,15 @@ import {savePaymentNotice} from '../website-payment-notice.js';
    }catch(e){panel.textContent='履歴の取得に失敗しました：'+String(e.message||e);}
  }
  function paymentForm(order){
+   const feedbackId='payment-feedback-'+esc(order.order_code);
    return '<div class="note payment-form" data-payment-form>'+
-     '<label>実際の入金日（日本時間）<input type="date" data-received-on></label>'+
-     '<label>実際の入金額（円）<input type="number" min="1" max="3000000" step="1" inputmode="numeric" data-received-amount></label>'+
+     '<p class="payment-expected">見積りの合計 <strong>'+Number(order.final_amount).toLocaleString('ja-JP')+'円（税込）</strong></p>'+
+     '<label>実際の入金日（日本時間）<input type="date" data-received-on aria-describedby="'+feedbackId+'"></label>'+
+     '<label>実際の入金額（円）<input type="text" inputmode="numeric" maxlength="14" autocomplete="off" data-received-amount aria-describedby="'+feedbackId+'"></label>'+
      '<label>受領・承諾通知書の交付方法<select data-notice-method><option value="paper">書面で交付</option><option value="line_download">同意を得た電子交付（LINEから保存・印刷）</option></select></label>'+
-     '<label data-notice-reference-wrap hidden>電子交付への同意返信の日時・識別情報<input type="text" maxlength="240" data-notice-reference autocomplete="off"></label>'+
-     '<button type="button" class="btn activate" data-activate="'+esc(order.order_code)+'">入金記録・案件作成・制作案内を送信</button></div>';
+     '<label data-notice-reference-wrap hidden>電子交付への同意返信の日時・識別情報<input type="text" maxlength="240" data-notice-reference autocomplete="off" aria-describedby="'+feedbackId+'"></label>'+
+     '<button type="button" class="btn activate" data-activate="'+esc(order.order_code)+'">入金記録・案件作成・制作案内を送信</button>'+
+     '<p id="'+feedbackId+'" class="payment-feedback" data-payment-feedback role="alert" tabindex="-1" hidden></p></div>';
  }
  async function load(){
    const openOrders=new Set([...list.querySelectorAll('.order-card[open]')].map(el=>el.dataset.order));
@@ -258,18 +262,35 @@ import {savePaymentNotice} from '../website-payment-notice.js';
        const code=btn.dataset.activate;
        const thisOrder=orders.find(o=>o.order_code===code);
        const box=btn.closest('[data-payment-form]');
-       const receivedOn=box.querySelector('[data-received-on]').value;
-       const receivedAmount=Number(box.querySelector('[data-received-amount]').value);
+       const dateField=box.querySelector('[data-received-on]'),amountField=box.querySelector('[data-received-amount]');
+       const referenceField=box.querySelector('[data-notice-reference]'),feedback=box.querySelector('[data-payment-feedback]');
+       const receivedOn=dateField.value,amountText=amountField.value.normalize('NFKC').trim();
+       const receivedAmount=/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(amountText)?Number(amountText.replaceAll(',','')):NaN;
        const method=box.querySelector('[data-notice-method]').value;
-       const noticeReference=box.querySelector('[data-notice-reference]').value.trim();
-       if(!receivedOn||!Number.isInteger(receivedAmount)||receivedAmount<1)return alert('実際の入金日と受領額を入力してください。');
-       if(receivedAmount!==thisOrder.final_amount)return alert('実際の入金額と正式見積りの合計が一致しません。');
-       if(method==='line_download'&&noticeReference.length<8)return alert('電子交付を別途承諾した返信の日時を入力してください。');
+       const noticeReference=method==='line_download'?referenceField.value.trim():'';
+       const fields=[dateField,amountField,referenceField];
+       for(const field of fields)field.removeAttribute('aria-invalid');
+       feedback.hidden=true;
+       function paymentProblem(message,field){
+         feedback.textContent=message;feedback.hidden=false;
+         if(field)field.setAttribute('aria-invalid','true');
+         (field&&field.type!=='date'?field:feedback).focus();
+       }
+       if(!receivedOn)return paymentProblem('実際の入金日を入力してください。',dateField);
+       const today=jstDate(new Date());
+       const sentAt=Date.parse(thisOrder.final_quote_sent_at);
+       const deadline=thisOrder.quote_request?.payment_deadline;
+       if(receivedOn>today)return paymentProblem('入金日は日本時間の今日までの日付を入力してください。',dateField);
+       if(Number.isFinite(sentAt)&&receivedOn<jstDate(sentAt))return paymentProblem('見積りの送信日より前の着金です。実際の着金とお客様への案内を個別に確認してください。',dateField);
+       if(deadline&&receivedOn>deadline)return paymentProblem('見積りの支払期限を過ぎています。実際の着金とお客様への案内を個別に確認してください。',dateField);
+       if(!Number.isSafeInteger(receivedAmount)||receivedAmount<1||receivedAmount>3000000)return paymentProblem('実際の入金額を円単位で入力してください。',amountField);
+       if(receivedAmount!==thisOrder.final_amount)return paymentProblem('実際の入金額と正式見積りの合計が一致しません。',amountField);
+       if(method==='line_download'&&noticeReference.length<8)return paymentProblem('電子交付を別途承諾した返信の日時を入力してください。',referenceField);
        if(thisOrder?.extra_request&&!confirm('追加ページの見積り確定・合計金額の案内・入金確認は完了していますか？'))return;
        if(!confirm(code+' の入金を確認済みとして、SITE IDを発行しヒアリングURLを送信しますか？'))return;
        btn.disabled=true;btn.textContent='処理中…';
        try{const r=await api('admin_activate_order',{order_code:code,received_on:receivedOn,received_amount:receivedAmount,notice_method:method,notice_consent_reference:noticeReference});alert(r.warning||(method==='paper'?'受領記録を保存しました。案件の通知書を印刷し、お客様へ書面で交付してください。':'受領記録を保存し、電子通知書付きのヒアリングURLをLINEで案内しました。'));await load()}
-       catch(e){alert(e.message||'処理に失敗しました。');btn.disabled=false;btn.textContent='入金記録・案件作成・制作案内を送信'}
+       catch(e){paymentProblem(e.message||'処理に失敗しました。');btn.disabled=false;btn.textContent='入金記録・案件作成・制作案内を送信'}
      });
      document.querySelectorAll('[data-resend]').forEach(btn=>btn.onclick=async()=>{
        const code=btn.dataset.resend;

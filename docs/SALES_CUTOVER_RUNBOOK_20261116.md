@@ -2,7 +2,7 @@
 
 本書は実行準備であり、切替完了の記録ではない。対象は `tyhymvgjkoebetyypspj` のHP販売だけ。バンド、他の販売サービス、TrendBlog、現在のDNSを一括で変更しない。
 
-実環境の最新照合、Authの隔離復旧、復元DBでのmigration検査は[保全と切替の記録](SALES_RECOVERY_AND_CUTOVER_20261119.md)を参照。商用配備と切替直前の照合は[12月1日の切替候補](../sales-hosting/release-candidate-20261201-usability.json)を基準にする。前払いの通知と納品画面を見直した[11月30日の候補](../sales-hosting/release-candidate-20261130-reviewed.json)、復元とカード更新のお知らせを検証した[11月26日の候補](../sales-hosting/release-candidate-20261126.json)も記録として残す。
+実環境の最新照合、Authの隔離復旧、復元DBでのmigration検査は[保全と切替の記録](SALES_RECOVERY_AND_CUTOVER_20261119.md)を参照。商用配備と切替直前の照合は[12月4日の切替候補](../sales-hosting/release-candidate-20261204.json)を基準にする。[12月1日の画面改善候補](../sales-hosting/release-candidate-20261201-usability.json)、前払いの通知と納品画面を見直した[11月30日の候補](../sales-hosting/release-candidate-20261130-reviewed.json)、復元とカード更新のお知らせを検証した[11月26日の候補](../sales-hosting/release-candidate-20261126.json)も記録として残す。
 
 ## 固定した候補
 
@@ -11,6 +11,13 @@
 - [release-candidate.json](../sales-hosting/release-candidate.json) に、コミット `c3c3af8114773a22b3f4d442dc0888908d02ee1e` の6関数・依存を含む37ファイル・3migrationのSHAを記録。候補はローカルの全該当ファイルをGitHubの同一コミットと照合したもの。接続テストの分離修正後、現行のcustomer-accessはv55となったため、その配備SHAも候補manifestの切替前照合へ更新。過去のプレビュー配備を本番切替済みと扱わない。
 - JWT設定は `website-api` と `website-worker` がtrue、`website-customer-access`、`website-order-api`、`website-preview`、`website-sales-setup`、`website-line-webhook` がfalse。本人・管理者の確認やLINEの署名確認は担当する関数内で行う。
 - 販売画面の確認先は [販売プレビュー](https://sho-web-support-preview.zodiac-suu.workers.dev)。11月30日にトップの制作事例を枠いっぱいに表示する修正を反映した。6画面幅で表示を確認し、管理画面・無料試作・販売条件を含め、実配信の静的63項目、5 APIの事前通信と認証・入力拒否、署名なしWebhookの401を確認した。[販売プレビューの配備記録](../sales-hosting/preview-deployment.json)・[実環境の配備検証](https://github.com/sho-support/sho-support.github.io/actions/runs/46415735435)
+
+## 12月4日の最終検査（JST）
+
+- 現行7関数を版・JWT設定・ハッシュで照合した。本番の振込先・販売条件の承認・3件のDB変更は未登録。専用ドメイン2ホストのHTTPSと、未公開サイトの404、販売プレビューを確認した。
+- 注文管理の入金欄に合計を表示し、未入力、金額の不一致、期限後の着金、電子交付への同意が空の場合に、その場で確認内容を表示する。書面へ切り替えた場合は電子交付の同意欄を送信しない。
+- 配信方式の切替と一般向けの仮受付を分けた。公開準備中は旧URLとOriginなしのリクエストも含め、注文登録や通知に進まない。通常の販売開始時だけ一般受付を有効にする。
+- [OpenAIのモデル料金](https://developers.openai.com/api/docs/models/gpt-6.1-sol)で2026年12月4日の標準価格を照合し、DB変更候補の確認日を更新した。切替が30日以上先になる場合は、起動前にその時点の価格を照合する。
 
 ## 12月1日の画面と受け付けの確認（JST）
 
@@ -45,21 +52,21 @@
 2. `sho-customer-sites-production` は本人作成後にStandard・非公開を実検証済み。[検証記録](qa/sales-production-r2-connectivity-20261116.json)を切替時点の対象と照合する。過去の作成APIの403を現在のバケット不存在と扱わない。
 3. 上記バケット限定のObject Read & Write鍵は本人がSecrets保存済み。実際の書込み・メタデータ・全バイトの読戻し・削除と、プレビューバケットHEADの403拒否を検証済み。ID/バケット名の前後空白だけを除去する修正を候補へ含めた。鍵自体は加工せず、チャットや公開Gitに貼らない。
 4. `sho-websites.com` は2026年11月20日に本人が取得した。実DNS・HTTPS・配信Workerを照合済みで、標準URLは `https://s<サイトID>.sho-websites.com/` とする。[専用ゾーン設定と検証結果](../customer-hosting-v2/DNS_CUTOVER_CHECKLIST.md)
-5. 本番振込先へ差し替え、契約原案と実バックアップの確認記録を本人が承認。テスト銀行 `0000000` のまま販売条件を有効化しない。
+5. 本番振込先を下書き保存する。委任された販売条件と実バックアップの確認記録は管理者セッションで保存する。テスト銀行 `0000000` のまま販売条件を有効化しない。
 
 ## 切替の順序
 
 1. 対象プロジェクト・各関数version/SHA・migration履歴・注文/ジョブ数・取得時刻を確認する。候補manifest記録から変わっていれば差分を再レビューする。進行中の処理があれば更新を止め、整合した保全点を確保する。
 2. 未適用の3migrationをmanifest順に適用する。既存の同名オブジェクトがあれば再実行せず履歴と実体を照合。全体の成否・RLS・RPC ACL・初期停止状態を確認する。
-3. 既存のレガシー制御が止まる状態で、manifestの7関数を依存込みで配備し、JWT設定を保存する。LINE受付を含めて配備完了を照合したうえで、無料試作・返金条件・未入金取消しを含む販売画面の配信版も照合する。関数ごとの配備は原子的ではないため、配備途中を利用者に開放しない。
+3. `WEBSITE_ORDER_INTAKE_OPEN=false` を指定し、manifestの7関数を依存込みで配備してJWT設定を保存する。LINE受付を含めて配備完了を照合したうえで、無料試作・返金条件・未入金取消しを含む販売画面の配信版も照合する。
 4. `CUSTOMER_R2_ACCOUNT_ID`、`CUSTOMER_R2_BUCKET`、`CUSTOMER_R2_ACCESS_KEY_ID`、`CUSTOMER_R2_SECRET_ACCESS_KEY`、`CUSTOMER_BASE_DOMAIN`、`CUSTOMER_HOSTING_DOMAIN_READY` を対象・実検証と照合する。値をログに出さない。最後に `WEBSITE_CUSTOMER_HOSTING=cloudflare-r2` の切替を行う。
 5. 匿名/別顧客/非管理者を拒否すること、旧公開経路が勝手に再開しないこと、原本が非公開であること、R2公開pointerとDBが一致することを確認する。アップロード・有料AIの初期停止と費用枠を維持する。
-6. 許可した架空注文で申込み→見積り→本人のLINEへの許可された送信→同意記録→架空入金確認→素材→制作→管理者/顧客承認→HTTPS公開→更新→非公開→復旧を検証する。未入金取消しは別の架空注文で行い、見積りの再送、同意記録、案件作成が止まり、以前の見積りを閲覧できることを確認する。実メッセージ・有料AI・課金が必要な段階は対象と上限を明示してから行う。
-7. 検証結果を確認してから販売開始。APIが200だったことだけで注文から公開まで合格としない。
+6. 同じ配備候補を使う隔離環境で、架空注文の申込み→見積り→受付→同意記録→架空入金確認→素材→制作→管理者/顧客承認→HTTPS公開→更新→非公開→復旧を検証する。別の架空注文で未入金取消しと見積りの保持を確認する。本番側ではこの間、受付を停止したまま接続、認証、非公開設定、実際に使う外部連携を確認する。実メッセージ・有料AI・課金が必要な試験は対象と上限を明示してから行う。
+7. 検証結果を確認して `WEBSITE_ORDER_INTAKE_OPEN=true` に変更し、販売を開始する。新規受付の停止時は `false` に戻す。APIの応答だけで注文から公開までの通し試験を合格にしない。
 
 ## 戻し方
 
-- 送信・制作・公開を止め、新規の注文や承認を受け付けない。未解決の公開処理を別処理で上書きせず、DBとR2の操作IDを照合する。
+- `WEBSITE_ORDER_INTAKE_OPEN=false` で新規の注文を止め、送信・制作・公開を停止する。未解決の公開処理を別処理で上書きせず、DBとR2の操作IDを照合する。
 - migrationの途中で失敗したら、成功済みの版と失敗した版を履歴・実体の双方から読む。アップロードと有料AIの停止を確認し、隔離DBで原因を確かめてから次の適用を判断する。正式関数の配備とホスティングモードの切替は保留する。
 - 現状の `sales-hosting/runtime/` が、Cloudflareからの未対応書込みを409で止める接続用コード。API52/顧客54/注文17/プレビュー14の動作へ戻すときは、それぞれ固有の`_shared`を取り違えない。設定関数3は配備記録と照合する。
 - Worker46の全4ファイルは [runtime-baseline/website-worker.json](../sales-hosting/runtime-baseline/website-worker.json) に保存。これはソースだけの復旧用で、DB/Auth/Storage/R2バックアップではない。復旧配備では新しいversion番号になる。

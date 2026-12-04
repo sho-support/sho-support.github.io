@@ -106,3 +106,24 @@ test('the Cloudflare sales frontend stays paused before the hosting switch',asyn
   assert.equal(h.requests.length+h.messages.length+h.background.length,0);
  }
 });
+
+test('the hosting switch alone cannot open intake on any sales origin',async()=>{
+ const official=['https://sho-web-support-preview.zodiac-suu.workers.dev','https://sho-web-support.netlify.app','https://sho-support.github.io',''];
+ const stopped=new Proxy({},{get(_target,key){assert.fail('Closed order intake attempted '+String(key));}});
+ const body=JSON.stringify({plan:'one',update_plan:'none',hosting_offer_version:'hosting-20261113',hosting_offer_acknowledged:true});
+ for(const env of [
+  {WEBSITE_CUSTOMER_HOSTING:'cloudflare-r2'},
+  {WEBSITE_CUSTOMER_HOSTING:'cloudflare-r2',WEBSITE_ORDER_INTAKE_OPEN:'false'},
+  {WEBSITE_CUSTOMER_HOSTING:'cloudflare-r2',WEBSITE_ORDER_INTAKE_OPEN:'TRUE'},
+  {WEBSITE_ORDER_INTAKE_OPEN:'false'},
+ ]){
+  const h=await edgeHarness({slug:'website-order-api/index.ts',admin:stopped,env});
+  for(const origin of official){
+   const r=await h.handler(new Request('https://fixture.supabase.co/functions/v1/website-order-api',{
+    method:'POST',headers:{'content-type':'application/json',...(origin?{origin}:{})},body
+   }));
+   assert.equal(r.status,409);assert.equal((await r.json()).code,'sales_release_pending');
+  }
+  assert.equal(h.requests.length+h.messages.length+h.background.length,0);
+ }
+});
