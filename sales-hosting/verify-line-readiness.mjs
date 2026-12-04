@@ -27,14 +27,4 @@ try{
  await mkdir('test-results',{recursive:true});await writeFile('test-results/sales-line-readiness.json',JSON.stringify(proof,null,2)+'\n');
  console.log('LINE_READINESS_RESULT',JSON.stringify(proof));
  if(!r.line.signed_empty_webhook_verified)process.exitCode=1;
- if(r.line.signed_empty_webhook_verified&&process.env.SHO_VERIFY_OWNER_LINE_DELIVERY==='yes'){
-  const d=await json(endpoint,{method:'POST',headers:{authorization:'Bearer '+token.value,'content-type':'application/json'},body:'{"action":"owner_line_test"}'});
-  const result=d.owner_delivery;
-  const reasons=['ACCEPTED','ALREADY_ACCEPTED','FIXTURE_MISMATCH','RECIPIENT_UNAVAILABLE','QUOTA_UNCONFIRMED','DEADLINE_PASSED','SEND_RESPONSE_UNKNOWN','LINE_DECLINED','SIGNED_WEBHOOK_UNAVAILABLE'];
-  if(d.build!==process.env.GITHUB_SHA||!reasons.includes(result?.reason)||typeof result.api_accepted!=='boolean'||typeof result.push_attempted!=='boolean'||typeof result.owner_verified!=='boolean'||typeof result.free_slot_verified!=='boolean')throw Error('Unexpected owner test proof');
-  const delivery={api_accepted:result.api_accepted,push_attempted:result.push_attempted,owner_verified:result.owner_verified,free_slot_verified:result.free_slot_verified,reason:result.reason};
-  await writeFile('test-results/sales-line-readiness.json',JSON.stringify({...proof,owner_delivery:delivery},null,2)+'\n');
-  console.log('LINE_OWNER_DELIVERY_RESULT',JSON.stringify(delivery));
-  if(!delivery.api_accepted)process.exitCode=1;
- }
 }catch(error){console.error('LINE_READINESS_STOPPED',error instanceof Error&&/^HTTP_\d+$/.test(error.message)?error.message:'No credentials or provider response bodies are logged.');process.exitCode=1;}

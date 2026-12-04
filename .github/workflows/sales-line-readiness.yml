@@ -37,9 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify the existing LINE channel and run the opted-in owner-only delivery check
-        env:
-          SHO_VERIFY_OWNER_LINE_DELIVERY: ${{ contains(github.event.head_commit.message, '[verify-line-owner-delivery]') && 'yes' || '' }}
+      - name: Verify LINE credentials and the existing signed empty webhook; send no messages
         run: node sales-hosting/verify-line-readiness.mjs
       - uses: actions/upload-artifact@v4
         if: always()
