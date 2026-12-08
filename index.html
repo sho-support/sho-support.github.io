@@ -209,7 +209,8 @@
       background:transparent;
       border:0;
       text-align:left;
-      cursor:pointer
+      cursor:pointer;
+      scroll-margin-top:80px
     }
     .live-toggle .live-card{width:100%}
     .live-toggle:focus-visible{
@@ -236,8 +237,9 @@
     }
     .live-details-grid{
       display:grid;
-      grid-template-columns:1fr;
-      gap:0
+      grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+      align-items:start;
+      gap:24px
     }
     .live-details h4{
       margin:0 0 13px;
@@ -256,6 +258,58 @@
       border-bottom:1px solid var(--line)
     }
     .live-details-list b{color:#fff}
+    .live-media{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));
+      gap:12px;
+      max-width:44rem;
+      margin-top:16px
+    }
+    .live-details-grid .live-media{margin-top:0}
+    .live-media-item{
+      display:block;
+      padding:8px;
+      text-align:center;
+      border:1px solid var(--line);
+      border-radius:8px;
+      background:#0a0a0a
+    }
+    .live-media-item img{
+      display:block;
+      width:100%;
+      height:clamp(158px,44vw,310px);
+      object-fit:contain
+    }
+    .live-media-item span{
+      display:block;
+      padding:10px 4px 2px;
+      color:#fff;
+      font-size:.88rem;
+      font-weight:700
+    }
+    .live-media-item:hover,.live-promo summary:hover{border-color:var(--red)}
+    .live-media-item:focus-visible,.live-promo summary:focus-visible{
+      outline:2px solid #f15d77;
+      outline-offset:3px
+    }
+    .live-promo{margin-top:12px}
+    .live-promo summary{
+      padding:10px 12px;
+      border:1px solid var(--line);
+      border-radius:8px;
+      color:#fff;
+      cursor:pointer;
+      font-size:.9rem;
+      font-weight:700
+    }
+    .live-promo video{
+      display:block;
+      width:100%;
+      height:auto;
+      aspect-ratio:16/9;
+      margin-top:10px;
+      background:#000
+    }
 
 
     .live-card{
@@ -298,7 +352,7 @@
       grid-template-columns:1fr;
       gap:10px
     }
-    .mini-live{padding:0}
+    .mini-live{padding:0;scroll-margin-top:80px}
     .mini-live-toggle{
       width:100%;
       min-height:92px;
@@ -678,7 +732,7 @@
     <div class="heading reveal">
       <p class="eyebrow">UPCOMING SHOW</p>
       <h2 class="title">NEXT <span class="red">LIVE</span></h2>
-      <p class="sub">次回のGuns N' Loses出演情報</p>
+      <p class="sub">Guns N' Losesのライブ予定</p>
     </div>
 
     <button class="live-toggle reveal" id="liveToggle" type="button" aria-expanded="false" aria-controls="liveDetails">
@@ -691,24 +745,42 @@
         <div class="live-info">
           <div class="live-label-row"><p class="label">GUNS N' LOSES</p></div>
           <h3>AMABAN Circuit Festival vol.4</h3>
-          <p class="venue">仙台5会場サーキット / 出演会場未定</p>
-          <p class="meta">出演時間 未定</p>
-          <p class="click-guide">クリックして詳細を表示 <span id="liveArrow">＋</span></p>
+          <p class="venue">spaceZero（仙台）</p>
+          <p class="meta"><strong>出演 16:15〜16:45</strong> / 仙台5会場サーキット</p>
+          <p class="click-guide">公演詳細・フライヤー <span id="liveArrow" aria-hidden="true">＋</span></p>
         </div>
       </div>
     </button>
 
-    <div class="live-details" id="liveDetails">
+    <div class="live-details" id="liveDetails" inert>
       <div class="live-details-inner">
         <div class="live-details-panel">
           <div class="live-details-grid">
             <div>
               <h4>AMABAN Circuit Festival vol.4</h4>
               <ul class="live-details-list">
-                <li><b>開催日：</b>2027年1月10日（日）</li>
-                <li><b>会場：</b>enn 2nd / spaceZero / ROCKATERIA / MACANA / MondoBongo のいずれか（出演会場未定）</li>
-                <li><b>出演時間：</b>未定</li>
+                <li><b>開催日</b> <time datetime="2027-01-10">2027年1月10日（日）</time></li>
+                <li><b>出演会場</b> spaceZero</li>
+                <li><b>Guns N’ Loses出演</b> 16:15〜16:45</li>
+                <li><b>チケット</b> 前売・当日2,500円（全5会場共通、各会場の入場時に1ドリンク600円）</li>
               </ul>
+              <p class="notice">spaceZeroの開場／開演は、告知動画・タイムテーブルで11:50／12:10、フライヤーで12:00／12:20と記載されています。</p>
+            </div>
+            <div>
+              <div class="live-media">
+                <a class="live-media-item" href="images/live/2027-01-10-amafes-flyer.webp" target="_blank" rel="noopener">
+                  <img src="images/live/2027-01-10-amafes-flyer.webp" width="1086" height="1536" alt="1月10日 AMABAN Circuit Festival vol.4 フライヤー" loading="lazy" decoding="async">
+                  <span>フライヤーを拡大</span>
+                </a>
+              </div>
+              <details id="amafesPromo" class="live-promo">
+                <summary>告知動画を見る（約1分）</summary>
+                <video controls playsinline preload="none" width="960" height="540"
+                  poster="images/live/2027-01-10-amafes-video-poster.webp" aria-label="AMABAN Circuit Festival vol.4 告知動画">
+                  <source src="images/live/2027-01-10-amafes-promo.mp4" type="video/mp4">
+                  <a href="images/live/2027-01-10-amafes-promo.mp4">告知動画を開く</a>
+                </video>
+              </details>
             </div>
           </div>
         </div>
@@ -718,23 +790,51 @@
     <p class="notice">※出演情報は変更になる場合があります。最新情報はSNSでもお知らせします。</p>
 
     <div class="upcoming live-accordion-list">
-      <article class="mini-live reveal">
-        <button class="mini-live-toggle" type="button" aria-expanded="false">
-          <span><strong>01.31 SUN / 新春爆音静音ショー</strong><small>松島プチホテル びすとろアバロン</small></span>
-          <span class="mini-guide">クリックで詳細 <b>＋</b></span>
+      <article class="mini-live reveal" id="live-2027-01-31">
+        <button class="mini-live-toggle" type="button" aria-expanded="false" aria-controls="liveMatsushima">
+          <span><strong>01.31 SUN / 第12回 新春爆音静音ショー</strong><small>松島プチホテル びすとろアバロン / 出演 16:00〜16:30</small></span>
+          <span class="mini-guide">公演詳細 <b aria-hidden="true">＋</b></span>
         </button>
-        <div class="mini-live-details"><div class="mini-live-inner">
-          <p><b>開催日：</b>2027年1月31日（日）</p><p><b>イベント：</b>新春爆音静音ショー</p><p><b>会場：</b>松島プチホテル びすとろアバロン</p><p><b>出演時間：</b>未定</p>
+        <div class="mini-live-details" id="liveMatsushima" inert><div class="mini-live-inner">
+          <ul class="live-details-list">
+            <li><b>開催日</b> <time datetime="2027-01-31">2027年1月31日（日）</time></li>
+            <li><b>会場</b> 松島プチホテル びすとろアバロン</li>
+            <li><b>Guns N’ Loses出演</b> スタジオ105 16:00〜16:30</li>
+            <li><b>開場／開演</b> 11:10／11:40</li>
+            <li><b>入場料</b> 2,000円（1ドリンク付き）<br>高校生以下無料（ドリンクなし）</li>
+          </ul>
+          <div class="live-media">
+            <a class="live-media-item" href="images/live/2027-01-31-matsushima-flyer.webp" target="_blank" rel="noopener">
+              <img src="images/live/2027-01-31-matsushima-flyer.webp" width="1058" height="1536" alt="1月31日 第12回 新春爆音静音ショー フライヤー" loading="lazy" decoding="async">
+              <span>フライヤーを拡大</span>
+            </a>
+            <a class="live-media-item" href="images/live/2027-01-31-matsushima-timetable.webp" target="_blank" rel="noopener">
+              <img src="images/live/2027-01-31-matsushima-timetable.webp" width="1304" height="1536" alt="1月31日のタイムテーブル。スタジオ105で16:00にGuns N’ Loses出演" loading="lazy" decoding="async">
+              <span>タイムテーブル拡大</span>
+            </a>
+          </div>
         </div></div>
       </article>
 
-      <article class="mini-live reveal">
-        <button class="mini-live-toggle" type="button" aria-expanded="false">
-          <span><strong>02.06 SAT / GUNS N' LOSES</strong><small>名取・第三倉庫 / SHOは同日Cinderellaでも出演予定</small></span>
-          <span class="mini-guide">クリックで詳細 <b>＋</b></span>
+      <article class="mini-live reveal" id="live-2027-02-06">
+        <button class="mini-live-toggle" type="button" aria-expanded="false" aria-controls="liveDragonsDay">
+          <span><strong>02.06 SAT / Dragon’s Day</strong><small>名取・第3倉庫 el camino / 出演 15:30〜</small></span>
+          <span class="mini-guide">公演詳細 <b aria-hidden="true">＋</b></span>
         </button>
-        <div class="mini-live-details"><div class="mini-live-inner">
-          <p><b>開催日：</b>2027年2月6日（土）</p><p><b>会場：</b>名取・第三倉庫</p><p><b>出演時間：</b>未定</p>
+        <div class="mini-live-details" id="liveDragonsDay" inert><div class="mini-live-inner">
+          <ul class="live-details-list">
+            <li><b>開催日</b> <time datetime="2027-02-06">2027年2月6日（土）</time></li>
+            <li><b>会場</b> 第3倉庫 el camino（名取市植松新橋1-1）</li>
+            <li><b>Guns N’ Loses出演</b> 15:30〜</li>
+            <li><b>チケット</b> 2,000円＋1ドリンク700円</li>
+            <li>SHOは13:50のChindetellaにも出演予定。</li>
+          </ul>
+          <div class="live-media">
+            <a class="live-media-item" href="images/live/2027-02-06-dragons-day-flyer.webp" target="_blank" rel="noopener">
+              <img src="images/live/2027-02-06-dragons-day-flyer.webp" width="1147" height="1536" alt="2月6日 Dragon’s Day フライヤー。Guns N’ Losesは15:30出演" loading="lazy" decoding="async">
+              <span>フライヤーを拡大</span>
+            </a>
+          </div>
         </div></div>
       </article>
     </div>
@@ -1148,12 +1248,20 @@
   const liveToggle = document.getElementById("liveToggle");
   const liveDetails = document.getElementById("liveDetails");
   const liveArrow = document.getElementById("liveArrow");
+  const amafesPromo = document.getElementById("amafesPromo");
+  const amafesVideo = amafesPromo?.querySelector("video");
+
+  amafesPromo?.addEventListener("toggle", () => {
+    if (!amafesPromo.open) amafesVideo?.pause();
+  });
 
   if (liveToggle && liveDetails) {
     liveToggle.addEventListener("click", () => {
       const isOpen = liveDetails.classList.toggle("open");
+      liveDetails.inert = !isOpen;
       liveToggle.setAttribute("aria-expanded", String(isOpen));
       if (liveArrow) liveArrow.textContent = isOpen ? "−" : "＋";
+      if (!isOpen) amafesVideo?.pause();
     });
   }
 
@@ -1162,6 +1270,7 @@
     button.addEventListener("click", () => {
       const panel = button.nextElementSibling;
       const open = panel.classList.toggle("open");
+      panel.inert = !open;
       button.setAttribute("aria-expanded", String(open));
       const icon = button.querySelector(".mini-guide b");
       if(icon) icon.textContent = open ? "−" : "＋";
