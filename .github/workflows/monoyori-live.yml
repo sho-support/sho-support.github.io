@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: 41a04a89fd1b42036db24cb2922dcfc0b6c9210d
+          ref: f3120be9f3cf0a1c04d7306822e2fe32e4d2243c
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -186,7 +186,7 @@ jobs:
           for(const width of [320,360,375,390,414,600,768,1024,1280,1440]){
             const page=await browser.newPage({viewport:{width,height:1000}});const response=await page.goto('http://127.0.0.1:8767/products/stories/hitotoe-cute-selection-for-12-people.html');await page.waitForLoadState('networkidle');
             const v=await page.evaluate(()=>({text:document.querySelector('.product-story').innerText,photo:[...document.querySelectorAll('.story-cover img')].some(x=>x.complete&&x.naturalWidth>0),buy:document.querySelectorAll('.story-purchase [data-buy]').length,offer:document.querySelector('.story-purchase .detail-price')?.innerText,cards:document.querySelectorAll('#catalog-grid .product-card').length,rows:[...document.querySelectorAll('.product-story tbody tr')].map(x=>x.innerText.replace(/\s+/g,' ')),sources:document.querySelectorAll('.product-story a[href*="nakajimataishodo"]').length,tool:!!document.querySelector('a[href*="tools/gift-quantity"]'),related:!!document.querySelector('a[href="yokumoku-delices-gift.html"]'),overflow:document.documentElement.scrollWidth>innerWidth}));
-            if(response.status()!==200||!v.photo||v.buy!==1||v.cards!==1||v.rows.length!==4||!v.rows[0].includes('33個')||!v.rows[1].includes('46個')||!v.rows[2].includes('26個')||!v.rows[3].includes('36個')||v.offer!=='箱サイズを選んで価格を確認'||v.sources<2||!v.tool||!v.related||v.overflow||!v.text.includes('8月28日付')||!v.text.includes('36号')||!v.text.includes('2026年12月4日')||!v.text.includes('40日残る保証とは'))throw Error(JSON.stringify({width,...v}));
+            if(response.status()!==200||!v.photo||v.buy!==1||v.cards!==1||v.rows.length!==4||!v.rows[0].includes('33個')||!v.rows[1].includes('46個')||!v.rows[2].includes('26個')||!v.rows[3].includes('36個')||v.offer!=='箱サイズを選んで価格を確認'||v.sources<2||!v.tool||!v.related||v.overflow||!v.text.includes('8月28日付')||!v.text.includes('36号')||!v.text.includes('2026年12月4日')||!v.text.includes('40日残る保証とは')||!v.text.includes('2026年12月9日')||!v.text.includes('3,150円')||!v.text.includes('43.1')||!v.text.includes('楽天の選択肢の価格ではありません')||!v.rows[2].includes('2,160円'))throw Error(JSON.stringify({width,...v}));
             results.push({width,photo:v.photo,buy:v.buy,cards:v.cards,rows:v.rows,overflow:v.overflow,passed:true});
             if([320,390,1440].includes(width))await page.screenshot({path:'review-proof/hitotoe-story-'+width+'.png',fullPage:true});await page.close();
           }fs.writeFileSync('review-proof/hitotoe-story-prepublication.json',JSON.stringify(results,null,2));console.log('PASS ten gift-article rendering passes');
@@ -264,7 +264,7 @@ jobs:
                 for(const width of [320,390,1440]){
                   await page.setViewportSize({width,height:1000});
                   const v=await page.evaluate(()=>({photo:[...document.querySelectorAll('.story-cover img')].some(x=>x.complete&&x.naturalWidth>0),buy:document.querySelectorAll('.story-purchase [data-buy]').length,rows:document.querySelectorAll('.product-story tbody tr').length,offer:document.querySelector('.story-purchase .detail-price')?.innerText,overflow:document.documentElement.scrollWidth>innerWidth}));
-                  if(!v.photo||v.buy!==1||v.rows!==4||v.offer!=='箱サイズを選んで価格を確認'||v.overflow)throw Error('Published gift article failed '+JSON.stringify(v));
+                  if(!v.photo||v.buy!==1||v.rows!==4||v.offer!=='箱サイズを選んで価格を確認'||v.overflow||!(await page.locator('.product-story').innerText()).includes('2026年12月9日')||!(await page.locator('.product-story').innerText()).includes('3,150円')||!(await page.locator('.product-story').innerText()).includes('43.1'))throw Error('Published gift article failed '+JSON.stringify(v));
                   results.push({hitotoe_story:true,width,...v});
                 }
               }
