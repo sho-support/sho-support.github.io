@@ -313,3 +313,5 @@ jobs:
             review-proof.json
             review-proof/
           retention-days: 7
+
+# Revalidate pinned Monoyori and fresh feed before 2026-12-10 delivery.
