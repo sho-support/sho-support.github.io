@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: 8ab224ac2e9de5b6a8d753af57934265bb97aac1
+          ref: 45eabae3a0e2b9e502284dd3bb637ea937603abf
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -271,8 +271,8 @@ jobs:
               if(path==='/products/stories/tfal-aprecia-lock-08l-how-to-choose'){
                 for(const width of [320,360,375,390,414,600,768,1024,1280,1440]){
                   await page.setViewportSize({width,height:1000});
-                  const kettle=await page.evaluate(()=>({notice:!!document.querySelector('.story-unavailable'),alternative:!!document.querySelector('.story-unavailable a[href="../electric-kettles.html"]'),text:document.querySelector('.product-story')?.innerText||'',photo:[...document.querySelectorAll('.story-cover img')].some(x=>x.complete&&x.naturalWidth>0),buy:document.querySelectorAll('.story-purchase [data-buy]').length,cards:document.querySelectorAll('#catalog-grid .product-card').length,overflow:document.documentElement.scrollWidth>innerWidth}));
-                  const currentOffer=kettle.photo&&kettle.buy===1&&kettle.cards===1&&!kettle.notice;const safeUnavailable=kettle.notice&&kettle.alternative&&!kettle.photo&&kettle.buy===0&&kettle.cards===0&&kettle.text.includes('売り切れを意味するものではありません');
+                  const kettle=await page.evaluate(()=>({notice:!!document.querySelector('.story-unavailable'),alternative:!!document.querySelector('.story-unavailable a[href="../electric-kettles.html"]'),currentAlternative:!!document.querySelector('.story-unavailable a[data-current-kettle-alternative][href="tiger-wakuko-pcm-n080-morning-cups.html"]'),text:document.querySelector('.product-story')?.innerText||'',photo:[...document.querySelectorAll('.story-cover img')].some(x=>x.complete&&x.naturalWidth>0),buy:document.querySelectorAll('.story-purchase [data-buy]').length,cards:document.querySelectorAll('#catalog-grid .product-card').length,overflow:document.documentElement.scrollWidth>innerWidth}));
+                  const currentOffer=kettle.photo&&kettle.buy===1&&kettle.cards===1&&!kettle.notice;const safeUnavailable=kettle.notice&&kettle.alternative&&kettle.currentAlternative&&!kettle.photo&&kettle.buy===0&&kettle.cards===0&&kettle.text.includes('売り切れを意味するものではありません');
                   if((!currentOffer&&!safeUnavailable)||kettle.overflow||!kettle.text.includes('1,570g')||!kettle.text.includes('2,100g')||!kettle.text.includes('11月20日付')||!kettle.text.includes('140mL・水温と室温23℃')||!kettle.text.includes('温度調節・保温機能なし'))throw Error('Kettle guide failed '+JSON.stringify(kettle));
                   await page.screenshot({path:'review-proof/kettle-'+width+'.png',fullPage:true});
                   results.push({kettle_guide:true,width,photo:kettle.photo,buy:kettle.buy,cards:kettle.cards,unavailable:kettle.notice,alternative:kettle.alternative,overflow:kettle.overflow});
