@@ -2,7 +2,7 @@
 
 本書は実行準備であり、切替完了の記録ではない。対象は `tyhymvgjkoebetyypspj` のHP販売だけ。バンド、他の販売サービス、TrendBlog、現在のDNSを一括で変更しない。
 
-実環境の最新照合、Authの隔離復旧、復元DBでのmigration検査は[保全と切替の記録](SALES_RECOVERY_AND_CUTOVER_20261119.md)を参照。商用配備と切替直前の照合は[12月4日の切替候補](../sales-hosting/release-candidate-20261204.json)を基準にする。[12月1日の画面改善候補](../sales-hosting/release-candidate-20261201-usability.json)、前払いの通知と納品画面を見直した[11月30日の候補](../sales-hosting/release-candidate-20261130-reviewed.json)、復元とカード更新のお知らせを検証した[11月26日の候補](../sales-hosting/release-candidate-20261126.json)も記録として残す。
+実環境の最新照合、Authの隔離復旧、復元DBでのmigration検査は[保全と切替の記録](SALES_RECOVERY_AND_CUTOVER_20261119.md)を参照。商用配備と切替直前の照合は[12月15日の切替候補](../sales-hosting/release-candidate-20261215.json)を基準にする。[12月1日の画面改善候補](../sales-hosting/release-candidate-20261201-usability.json)、前払いの通知と納品画面を見直した[11月30日の候補](../sales-hosting/release-candidate-20261130-reviewed.json)、復元とカード更新のお知らせを検証した[11月26日の候補](../sales-hosting/release-candidate-20261126.json)も記録として残す。
 
 ## 固定した候補
 

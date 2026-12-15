@@ -58,6 +58,10 @@ async function main() {
         const href = file => origin + plan + '/' + file;
         for (const file of site.pages) {
           await page.goto(href(file));
+          const credit=page.locator('[data-sho-credit] a');
+          check(await credit.count()===1 && await credit.isVisible(),'Single studio credit visible');
+          check(await credit.getAttribute('href')==='https://sho-web-support-preview.zodiac-suu.workers.dev/','Approved studio destination');
+          check(await credit.evaluate(a=>a.offsetHeight>=44 && a.scrollWidth<=a.clientWidth+1 && a.getBoundingClientRect().right<=innerWidth+1),'Readable credit fits viewport');
           check((await page.title()).includes(site.title),plan+' title on '+file);
           check(await page.locator('h1').count()===1,plan+' headings');
           check(await page.locator('html').getAttribute('lang')==='ja','Japanese document language');

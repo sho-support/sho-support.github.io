@@ -1,3 +1,4 @@
+import {withStudioCredit} from '../../supabase/functions/_shared/hosting-sales-links.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
@@ -189,7 +190,9 @@ test('actual order, signed LINE receipt, review and publication handlers share o
       assert.equal(bytes.length,file.bytes);
       if(file.path.endsWith('.html')){
         const html=new TextDecoder().decode(bytes);
-        assert.doesNotMatch(html,/private-contact@example\.test|SHO WEB SUPPORT|frozen A/);
+        const credit=withStudioCredit([{path:'index.html',content:'</body>'}])[0].content.slice(0,-7);
+        assert.equal(html.split(credit).length,2,'one exact approved studio link');
+        assert.doesNotMatch(html.replace(credit,''),/private-contact@example\.test|SHO WEB SUPPORT|frozen A/);
       }
       if(process.env.SHO_DELIVERY_FIXTURES_DIR){
         const dest=join(process.env.SHO_DELIVERY_FIXTURES_DIR,plan,file.path);
