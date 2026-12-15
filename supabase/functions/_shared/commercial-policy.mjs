@@ -72,6 +72,7 @@ export function makeCommercialQuote({policy,order,request,publicUrl,bankMessage,
       'ご質問・辞退は公式LINEへ。無料分のキャンセル料はかかりません。',
       'ご希望の場合は'+deadline+'（日本時間）までに「注文ID '+order.order_code+' の無料提供条件に同意します」とご返信ください。'
     ].filter(Boolean).join('\n');
+    if(/振込|入金|支払|[0-9０-９]円|¥|￥/.test(request.delivery_terms))throw Error('無料提供の制作範囲に金額や支払い条件は記載できません。');
     if(request.quote_note||message.length>4800)throw Error('無料提供では見積り補足を空欄にし、送信内容の長さを確認してください。');
     return {snapshot,message,total};
   }

@@ -30,6 +30,15 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
 #savePriceImage[hidden]{display:none}
 #priceImageStatus{margin:0;color:var(--soft);font-size:.8rem}
 #priceImageStatus:not(:empty){margin-top:8px}
+#pricing{scroll-margin-top:84px}
+.entry-rate{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;color:#efe6d9;margin:18px 0 4px;font-size:14px;min-height:44px}
+.entry-rate strong{font:700 clamp(24px,4.8vw,34px)/1.45 system-ui;color:#f0c782;letter-spacing:-.035em}
+.entry-rate span,.pick-plan{font-weight:700;color:#f0c782;text-decoration:underline;text-underline-offset:4px}
+.entry-rate span{margin-left:auto}
+.hero-copy .rate-caption,.hero-copy .hero-lead,.plan-detail,.plan-detail p,.upcopy,.plan-detail li{font-size:max(15px,.95rem)!important;line-height:1.8}
+.rate-caption{margin:0 0 12px;color:#e2dad2}
+.pick-plan{display:flex;width:fit-content;align-items:center;min-height:46px;font-size:16px;line-height:1.6;margin-top:10px}
+#pricing .plan-drop summary{min-height:64px}
 </style>
 </head>
 <body>
@@ -39,9 +48,11 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
   <div class="hero-copy">
     <p class="eyebrow">WEBSITE CREATION / SHO WEB SUPPORT</p>
     <h1><span class="hero-line">魅せるサイトを、</span><span class="hero-line"><em>もっと身近に。</em></span></h1>
-    <p class="hero-lead">デザイン、公開、その後の更新まで。バンド・店舗・個人事業・企業まで、必要なものだけを分かりやすく、手の届きやすい価格で。</p>
+    <p class="hero-lead">ライブ日程も、お店の営業時間も、スマホから更新依頼。写真と文章をご用意いただければ、デザインから公開までお任せいただけます。</p>
+    <a class="entry-rate" href="#pricing"><strong>15,000円〜</strong>（税込）<span>3プランを比較 ↓</span></a>
+    <p class="rate-caption">標準URL・初年度の公開維持費込み。2年目以降は継続を希望する場合のみ年6,000円（税込）です。</p>
     <div class="hero-note">全プラン 公開後30日間の無料調整付き</div>
-    <div class="actions"><a class="btn" href="website-template-preview.html?trial=1">ホームページを無料で試作 →</a><a class="btn ghost" href="website-order.html">ホームページ制作を依頼する →</a></div>
+    <div class="actions"><a class="btn" href="website-template-preview.html?trial=1">ホームページを無料で試作 →</a><a class="btn ghost" href="website-order.html">無料で見積りを依頼 →</a></div>
   </div>
   <div class="browser">
     <div class="browser-top"><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div><b>フルオーダー制作参考例 / GUNS N' LOSES</b></div>
@@ -50,6 +61,27 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
   </div>
 </div></section>
 
+<section class="section" id="pricing"><div class="container">
+  <div class="section-heading"><span class="heading-en">PRICE</span><span class="heading-jp">制作プラン</span></div><p class="sub">気になるプランの「＋」を押すと詳細が開きます。表示価格は税込です。</p>
+  <div class="plans-accordion">
+    <details class="plan-drop">
+      <summary><span class="plan-head"><small>ONE PAGE</small><strong>1ページ完結サイト</strong></span><span class="plan-price">¥15,000〜</span><span class="plan-toggle">＋</span></summary>
+      <div class="plan-detail"><p>必要な情報を1ページに集約。名刺代わりの公式サイトを低予算で持ちたい方向けです。<strong>公開後30日間は、1ページ内の配置・色・文章・写真・リンクなどを無料調整できます。</strong></p><div class="chips"><span class="chip">1ページ完結</span><span class="chip">スマホ対応</span><span class="chip">SNS</span><span class="chip">問い合わせ</span></div><a class="pick-plan" href="website-order.html?plan=one#choose-plan">1ページの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button></div>
+    </details>
+    <details class="plan-drop">
+      <summary><span class="plan-head"><small>SEMI ORDER</small><strong>セミオーダーサイト</strong></span><span class="plan-price">¥22,000〜</span><span class="plan-toggle">＋</span></summary>
+      <div class="plan-detail"><p>完成形を見てテンプレートを選択し、写真・文章・ロゴ・リンクを差し替えます。選んだテンプレートの配色と基本レイアウトは固定です。<strong>骨格はテンプレートで固定</strong>ですが、公開後30日間は写真・文章・リンクなど、テンプレートの範囲内で無料調整に対応します。</p><div class="chips"><span class="chip">複数ページ相当</span><span class="chip">デザイン選択</span><span class="chip">制作が早い</span><span class="chip">入力少なめ</span></div>
+        <div class="semi-template-link"><a href="website-templates.html">テンプレート一覧を見る →</a></div><a class="pick-plan" href="website-order.html?plan=semi#choose-plan">セミオーダーの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button>
+      </div>
+    </details>
+    <details class="plan-drop">
+      <summary><span class="plan-head"><small>FULL ORDER</small><strong>フルオーダーサイト</strong></span><span class="plan-price">¥30,000〜</span><span class="plan-toggle">＋</span></summary>
+      <div class="plan-detail"><p><strong>骨格・ページ構成から自由に設計。</strong> 他と被りにくい世界観や独自構成を重視する方向けです。公開後30日間は、当初の制作範囲内なら骨格の再調整や「入れ忘れていたページ」の追加相談まで無料で対応します。</p><div class="chips"><span class="chip">構成自由</span><span class="chip">デザイン自由</span><span class="chip">ギャラリー</span><span class="chip">LIVE</span><span class="chip">メンバー</span></div><div class="semi-template-link"><a href="index.html">フルオーダー制作参考例：Guns N' Losesを見る →</a></div><a class="pick-plan" href="website-order.html?plan=full#choose-plan">フルオーダーの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button></div>
+    </details>
+  </div>
+  <div class="actions"><button class="btn ghost" id="savePriceImage" type="button" hidden>料金表を画像で保存</button></div>
+  <p id="priceImageStatus" role="status"></p>
+</div></section>
 <!-- HOSTING_OFFER_START -->
 <section class="hosting-fee" data-hosting-offer="hosting-20261113" aria-label="サイト公開維持費">
 <h2>サイト公開維持費</h2><p>公開日から最初の12か月は<strong>制作料金に含みます。</strong></p>
@@ -67,7 +99,7 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
       <details class="opitem"><summary>制作 ¥15,000〜</summary><div class="opdetail"><strong>表示価格は税込です。</strong><ul class="price-list"><li><span>1ページ完結サイト</span><b>¥15,000〜</b></li><li><span>セミオーダー</span><b>¥22,000〜</b></li><li><span>フルオーダー</span><b>¥30,000〜</b></li></ul></div></details>
       <details class="opitem"><summary>更新 ¥1,000〜</summary><div class="opdetail">LIVE更新 ¥1,000 / 回、通常更新 ¥2,500 / 回、通常更新 月8回まで ¥7,000 / 月。表示価格は税込。必要な時だけ選べます。</div></details>
       <details class="opitem"><summary>公開後30日 無料調整</summary><div class="opdetail">公開後に気づいた写真・文章・リンク・配置などを、各プランで決めた範囲内で無料調整できます。</div></details>
-      <details class="opitem"><summary>スマホで簡単運用</summary><div class="opdetail">スマホから更新依頼。写真・文章・LIVE情報の変更や、閲覧数の確認もできます。</div></details>
+      <details class="opitem"><summary>スマホで簡単運用</summary><div class="opdetail">写真・文章・LIVE情報の変更をスマホからまとめて依頼できます。</div></details>
     </div>
   </div>
 </div></section>
@@ -82,27 +114,7 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
   </div>
 </div></section>
 
-<section class="section" id="pricing"><div class="container">
-  <div class="section-heading"><span class="heading-en">PRICE</span><span class="heading-jp">制作プラン</span></div><p class="sub">気になるプランの「＋」を押すと詳細が開きます。表示価格は税込です。</p>
-  <div class="plans-accordion">
-    <details class="plan-drop">
-      <summary><span class="plan-head"><small>ONE PAGE</small><strong>1ページ完結サイト</strong></span><span class="plan-price">¥15,000〜</span><span class="plan-toggle">＋</span></summary>
-      <div class="plan-detail"><p>必要な情報を1ページに集約。名刺代わりの公式サイトを低予算で持ちたい方向けです。<strong>公開後30日間は、1ページ内の配置・色・文章・写真・リンクなどを無料調整できます。</strong></p><div class="chips"><span class="chip">1ページ完結</span><span class="chip">スマホ対応</span><span class="chip">SNS</span><span class="chip">問い合わせ</span></div><button class="close-plan" type="button">− 閉じる</button></div>
-    </details>
-    <details class="plan-drop">
-      <summary><span class="plan-head"><small>SEMI ORDER</small><strong>セミオーダーサイト</strong></span><span class="plan-price">¥22,000〜</span><span class="plan-toggle">＋</span></summary>
-      <div class="plan-detail"><p>完成形を見てテンプレートを選択し、写真・文章・ロゴ・リンクを差し替えます。選んだテンプレートの配色と基本レイアウトは固定です。<strong>骨格はテンプレートで固定</strong>ですが、公開後30日間は写真・文章・リンクなど、テンプレートの範囲内で無料調整に対応します。</p><div class="chips"><span class="chip">複数ページ相当</span><span class="chip">デザイン選択</span><span class="chip">制作が早い</span><span class="chip">入力少なめ</span></div>
-        <div class="semi-template-link"><a href="website-templates.html">テンプレート一覧を見る →</a></div><button class="close-plan" type="button">− 閉じる</button>
-      </div>
-    </details>
-    <details class="plan-drop">
-      <summary><span class="plan-head"><small>FULL ORDER</small><strong>フルオーダーサイト</strong></span><span class="plan-price">¥30,000〜</span><span class="plan-toggle">＋</span></summary>
-      <div class="plan-detail"><p><strong>骨格・ページ構成から自由に設計。</strong> 他と被りにくい世界観や独自構成を重視する方向けです。公開後30日間は、当初の制作範囲内なら骨格の再調整や「入れ忘れていたページ」の追加相談まで無料で対応します。</p><div class="chips"><span class="chip">構成自由</span><span class="chip">デザイン自由</span><span class="chip">ギャラリー</span><span class="chip">LIVE</span><span class="chip">メンバー</span></div><div class="semi-template-link"><a href="index.html">フルオーダー制作参考例：Guns N' Losesを見る →</a></div><button class="close-plan" type="button">− 閉じる</button></div>
-    </details>
-  </div>
-  <div class="actions"><button class="btn ghost" id="savePriceImage" type="button" hidden>料金表を画像で保存</button></div>
-  <p id="priceImageStatus" role="status"></p>
-</div></section>
+
 
 <section class="section alt"><div class="container">
   <div class="section-heading"><span class="heading-en">AFTER SUPPORT</span><span class="heading-jp">公開後もサポート</span></div>
@@ -144,7 +156,7 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
     <a class="linkcard" href="website-faq.html"><div><small>FAQ</small><strong>よくある質問を見る</strong><span>料金・支払い・公開後の更新など、よくある質問をまとめています。</span></div><div class="arrow">→</div></a>
   </div>
 </div></section>
-<section class="section"><div class="container"><div class="actions" style="margin-top:0"><a class="btn" href="website-order.html">ホームページ作成をお願いする →</a></div></div></section>
+<section class="section"><div class="container"><div class="actions" style="margin-top:0"><a class="btn" href="website-order.html">無料で見積りを依頼する →</a></div></div></section>
 </main>
 <script>
 document.querySelectorAll('.close-plan').forEach(btn=>btn.addEventListener('click',()=>{

@@ -33,6 +33,11 @@ header{position:sticky;top:0;z-index:20;background:rgba(5,5,6,.95);border-bottom
 <header><div class="wrap head"><div class="brand">SHO WEB SUPPORT / ORDERS</div><div style="display:flex;gap:15px"><a class="back" href="../website-password.html">パスワード変更</a><a class="back" href="customers.html">顧客招待</a><a class="back" href="index.html">← 制作管理</a></div></div></header><div style="width:min(calc(100% - 24px),1120px);margin:12px auto"><a href="sales-settings.html" style="color:#edbf76">販売準備設定：維持費・事業者情報・振込先を確認 →</a>　<a href="readiness.html" style="color:#edbf76">接続・受入テスト →</a></div>
 <main class="wrap">
 <section class="hero"><h1>注文管理</h1><p>注文を開くと、次の作業とこれまでの記録を確認できます。</p></section>
+<details class="mini-fold" id="invites"><summary>バンドの無料招待・案内文を作る</summary>
+<div class="mini-fold-content"><p>招待したいバンドへ個別に送る文面です。コピーしても注文・送信は行いません。初回は2〜3組を目安に、対応できる分だけご案内ください。</p>
+<label>ご案内の文面<textarea readonly rows="8" id="inviteText" style="display:block;width:100%;font-size:16px;line-height:1.7;padding:12px;background:#151515;color:#fff;border:1px solid #806b4f;border-radius:8px"></textarea></label>
+<button type="button" class="btn" id="copyInvite" disabled>案内文をコピー</button><p role="status" id="inviteStatus"></p>
+<p>受付後はLINEで相手と注文IDを照合し、該当の注文だけ「招待したバンドに無料で提供する」を選んでください。送信前に0円と宛先を確認します。実績掲載の許可は別途確認してください。</p></div></details>
 <div class="summary"><div class="stat"><small>LINE待ち</small><b id="nLine">…</b></div><div class="stat"><small>見積り準備</small><b id="nQuote">…</b></div><div class="stat"><small>同意待ち</small><b id="nConsent">…</b></div><div class="stat"><small>入金待ち</small><b id="nPay">…</b></div><div class="stat"><small>案件作成済み</small><b id="nDone">…</b></div></div>
 <p id="commercialStatus" class="error" role="status">販売条件を確認中…</p>
 <div class="filterbar"><label>注文ID・SITE ID検索<input type="search" id="orderSearch" placeholder="例：1000" autocomplete="off"></label><label>ステータス<select id="statusFilter"><option value="all">すべて</option><option value="pending_line">LINE待ち</option><option value="awaiting_quote">見積り準備</option><option value="awaiting_consent">同意待ち</option><option value="monitor_ready">無料・制作開始待ち</option><option value="pending_payment">入金待ち</option><option value="request_waiting">ヒアリング待ち</option><option value="building">AI作成中</option><option value="sho_review">SHO確認中</option><option value="customer_review">お客様確認中</option><option value="live">公開中</option><option value="private">非公開・改良中</option><option value="cancelled">キャンセル</option><option value="line_test">LINEテスト</option></select></label><label class="check"><input type="checkbox" id="onlyLive">公開中だけ表示</label></div><div class="visible-count" id="visibleCount">案件を読み込み中…</div>
@@ -45,6 +50,21 @@ import {savePaymentNotice} from '../website-payment-notice.js';
  await requireWebsiteSession(location.href);
  const list=document.getElementById('list'),msg=document.getElementById('message');
  let policyReady=false,policyInfo=null;
+ const invite=document.getElementById('inviteText');
+ const inviteUrl=new URL('../website-order.html?plan=one#choose-plan',location.href);
+ invite.value=[
+  'バンドの公式サイトを1ページ、無料で作りませんか？ ライブ日程やプロフィール、SNSなどをまとめられます。',
+  '制作費と標準URLでの公開費は最初の12か月で合計0円です。ページ下部にはSHO WEB SUPPORTの制作案内が1件入ります。',
+  '公開後30日間は範囲内の調整が無料です。追加作業は事前見積り、2年目以降の公開はご希望の場合だけ年6,000円（税込）です。自動更新はありません。',
+  'ご希望なら下のページで「1ページ完結」「都度払い」を選び、独自ドメインと追加相談は空欄のまま見積りをご依頼ください。通常料金が表示されますが、この時点で支払いは発生しません。',
+  '公式LINEで受付文を送ったあと、バンド名と無料招待の件をお知らせください。正式なご案内の初回合計が0円であることをご確認のうえ、ご返信ください。',
+  inviteUrl.href
+ ].join('\n\n');
+ document.getElementById('copyInvite').onclick=async()=>{
+   const info=document.getElementById('inviteStatus');
+   try{await navigator.clipboard.writeText(invite.value);info.textContent='コピーしました。相手とリンク先をご確認ください。'}
+   catch{invite.select();info.textContent='文面を選択しました。長押ししてコピーしてください。'}
+ };
  const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
  const labels={monitor_ready:'無料・制作開始待ち',pending_line:'LINE送信待ち',awaiting_quote:'見積り準備',awaiting_consent:'同意待ち',pending_payment:'入金待ち',site_created:'案件作成済み',cancelled:'キャンセル済み'};
  function orderStage(order){
@@ -185,6 +205,8 @@ import {savePaymentNotice} from '../website-payment-notice.js';
    try{
      const [r,policy]=await Promise.all([api('admin_list_orders'),(async()=>{const {data,error}=await websiteSupabase.functions.invoke('website-sales-setup',{body:{action:'admin_commercial_policy_status'}});if(error||data?.error)return {ready:false,reason:data?.error||'販売準備設定が未反映です。正式見積りは送信できません。'};return data;})()]);
      policyReady=policy.ready===true;policyInfo=policy;
+     document.getElementById('copyInvite').disabled=!policyReady;
+     document.getElementById('inviteStatus').textContent=policyReady?'案内前に、一般の見積り受付が開始済みか確認してください。':'販売準備中です。まだ招待を送らないでください。';
      document.getElementById('commercialStatus').textContent=policyReady?'承認済み販売条件：'+policy.version+'。見積りごとに全文を保存します。':(policy.reason||'販売条件が未承認です。正式見積りの送信を停止しています。');
      const orders=Array.isArray(r.orders)?r.orders:[];
      const businessOrders=orders.filter(x=>String(x.order_code)!=='9000001001');
@@ -252,6 +274,7 @@ import {savePaymentNotice} from '../website-payment-notice.js';
        const publicDomain=monitor?'':box?.querySelector('[data-public-domain]')?.value.trim().toLowerCase()||'';
        const domainConfirmed=box?.querySelector('[data-domain-confirm]')?.checked===true;
        const order=orders.find(o=>o.order_code===code);
+       if(monitor&&(/振込|入金|支払|円|¥|￥/.test(delivery)))return alert('無料提供の制作範囲には金額や支払い条件を記載しないでください。');
        const total=finalAmount+Number(policyInfo?.hosting?.initial_fee_jpy||0)+(order?.plan==='one'&&order?.update_plan==='unlimited'?7000:0);
        if(!Number.isSafeInteger(finalAmount)||(!monitor&&finalAmount<Number(order?.amount_from||0)))return alert('基本料金以上の正式な確定金額を入力してください。');
        if(publicDomain&&!domainConfirmed)return alert('独自ドメインの場合は、管理権限と更新負担を確認してください。');

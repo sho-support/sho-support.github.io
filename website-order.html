@@ -60,7 +60,7 @@ footer{padding:25px 0;color:#666;font-size:.65rem;border-top:1px solid var(--lin
 </section>
 <!-- HOSTING_OFFER_END -->
 <section class="section">
-<div class="section-head"><h2>制作プランを選択</h2><span class="section-check" id="planCheck">✓ 選択済み</span></div>
+<div class="section-head"><h2 id="choose-plan" style="scroll-margin-top:110px">制作プランを選択</h2><span class="section-check" id="planCheck">✓ 選択済み</span></div>
 <details class="business"><summary>店舗・飲食店・企業の方へ ＋詳細</summary><div class="business-body">店舗・企業も、通常の紹介サイトであれば下記3プランから選べます。EC、会員機能、大規模予約システム、多数ページなど特殊な構成は個別見積りです。迷う場合は上の「LINEで相談する」から先にご相談ください。</div></details>
 <div class="plan-list">
 <div class="plan" data-plan="one"><button class="plan-select" type="button"><span><span class="plan-kicker">ONE PAGE</span><span class="plan-title">1ページ完結サイト</span></span><span class="plan-price">¥15,000〜</span></button><span class="check-dot">✓</span><details class="plan-more"><summary>＋ 詳細</summary><div class="plan-copy">プロフィール、サービス、SNS、問い合わせなど必要な情報を1ページに整理。公開後30日間は、1ページ内の配置・色・写真・文章・リンクなどを無料調整できます。</div></details></div>
@@ -120,6 +120,7 @@ footer{padding:25px 0;color:#666;font-size:.65rem;border-top:1px solid var(--lin
 <div class="summary-total"><span id="sumTotalLabel">制作基本料金</span><strong id="sumTotal">—</strong></div><p id="sumTotalNote" style="margin:7px 0 0;color:#c6b08b;font-size:.71rem;line-height:1.8"></p>
 </div>
 </div>
+<p id="saveError" hidden role="alert" style="font-size:16px;color:#ffc6b7">内容をこの端末に保存できません。ブラウザのサイトデータ保存を許可してから再度お試しいただくか、公式LINEでご相談ください。</p>
 <button class="final-btn" id="finalBtn" type="button" disabled>見積り依頼の内容確認へ →</button>
 <div class="bottom-note">次の画面で内容を確認して見積りを依頼します。この操作では支払い・契約確定は発生しません。</div>
 </section>
@@ -162,7 +163,10 @@ const consult='ホームページ制作について注文前に相談したい�
 document.getElementById('consultTop').href='https://line.me/R/oaMessage/%40144dlsxp/?'+encodeURIComponent(consult);
 
 const plans=[...document.querySelectorAll('.plan')],templates=document.getElementById('templates');
-function persist(){localStorage.setItem(STORE,JSON.stringify(state))}
+function persist(){
+ try{localStorage.setItem(STORE,JSON.stringify(state));return true}
+ catch{document.getElementById('saveError').hidden=false;return false}
+}
 function selectPlan(plan){
  state.plan=plan;
  if(plan!=='semi')state.template='';
@@ -231,7 +235,7 @@ function render(){
  document.getElementById('finalBtn').disabled=!valid;
  persist();
 }
-document.getElementById('finalBtn').addEventListener('click',()=>{persist();location.href='website-order-confirm.html'});
+document.getElementById('finalBtn').addEventListener('click',()=>{if(!persist())return;location.href='website-order-confirm.html'});
 render();
 })();
 </script>

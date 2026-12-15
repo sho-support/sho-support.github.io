@@ -7,6 +7,7 @@ const base='http://127.0.0.1:8765/';
 const endpoint='https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-order-api';
 const cases=[
   {plan:'one',update:'none',amount:15000},
+  {plan:'one',update:'none',amount:15000,pending:true},
   {plan:'semi',template:'rock',update:'free3',amount:22000},
   {plan:'full',update:'free3',amount:30000},
   {plan:'one',update:'unlimited',amount:22000,lostResponse:true}
@@ -37,6 +38,7 @@ const cases=[
     assert.equal(body.hosting_offer_version,'hosting-20261113');assert.equal(body.hosting_offer_acknowledged,true);
     assert.match(body.client_request_id,/^[0-9a-f-]{36}$/);
     assert.match(body.client_link_token,/^[0-9a-f]{40}$/);
+    if(scenario.pending&&requests.length===1)return route.fulfill({status:409,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({code:'sales_release_pending'})});
     if(!ledger.has(body.client_request_id))ledger.set(body.client_request_id,{
       order_code:'MOCK-'+scenario.plan.toUpperCase(),created_at:new Date().toISOString(),link_token:body.client_link_token
     });
@@ -60,6 +62,14 @@ const cases=[
    check(await page.locator('#orderBtn').isDisabled(),'Unchecked consent blocks submission');
    await page.locator('#termsCheck').check();
    await page.locator('#orderBtn').click();
+   if(scenario.pending){
+    await page.locator('#pendingHelp a').waitFor();
+    check(ledger.size===0&&await page.locator('#error').isVisible(),'Closed intake did not create an order');
+    check(await page.locator('#pendingHelp a').getAttribute('href')==='https://line.me/R/ti/p/@144dlsxp','Correct sales LINE contact');
+    await page.locator('#orderBtn').click();
+    await page.locator('#done.show').waitFor();
+    check(!await page.locator('#pendingHelp').isVisible()&&requests[0].client_request_id===requests[1].client_request_id,'Retry after launch keeps request ID');
+   }
    if(scenario.lostResponse){
     await page.locator('#error.show').waitFor();
     check(await page.locator('#orderBtn').isEnabled(),'Lost response permits a retry');
@@ -70,7 +80,7 @@ const cases=[
    await page.locator('#done.show').waitFor();
    check(await page.locator('#orderId').innerText()==='MOCK-'+scenario.plan.toUpperCase(),'Mock saved order has the same receipt ID');
    check(ledger.size===1,'One saved order per user attempt');
-   check(requests.length===(scenario.lostResponse?2:1),'No unexpected submit requests');
+   check(requests.length===(scenario.lostResponse||scenario.pending?2:1),'No unexpected submit requests');
    if(scenario.lostResponse){
     check(requests[0].client_request_id===requests[1].client_request_id,'Retry after reload keeps idempotency ID');
     check(requests[0].client_link_token===requests[1].client_link_token,'Retry keeps the same private link token');
@@ -88,7 +98,7 @@ const cases=[
    await page.locator('#termsCheck').uncheck();
    await page.locator('#termsCheck').check();
    check(await page.locator('#orderBtn').isDisabled(),'Restored receipt also stays locked after consent changes');
-   check(requests.length===(scenario.lostResponse?2:1),'Consent and reload never create another order');
+   check(requests.length===(scenario.lostResponse||scenario.pending?2:1),'Consent and reload never create another order');
    check(outbound.every(url=>url.startsWith('https://www.googletagmanager.com/')),'No LINE, email, payment or other external request');
    if(process.env.QA_SCREENSHOTS_DIR){
     mkdirSync(process.env.QA_SCREENSHOTS_DIR,{recursive:true});
@@ -97,6 +107,6 @@ const cases=[
    }
    await context.close();
   }
-  console.log(`ORDER MOCK LIFECYCLE PASS; plans=3; scenarios=4; assertions=${checks}; real_external_writes=0`);
+  console.log(`ORDER MOCK LIFECYCLE PASS; plans=3; scenarios=5; assertions=${checks}; real_external_writes=0`);
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

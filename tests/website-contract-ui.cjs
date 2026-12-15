@@ -21,7 +21,7 @@ const client=ready=>`
   }
   if(body.action==='admin_contract_detail')return{data:{payment_notice:order.status==='site_created'?{content:'試験用の電子通知書・実際の入金なし'}:null,contract:{state:order.contract_state,message:'保存済みの正式見積り・契約条件\\n初回合計22,000円\\n<script>window.__injected=true</script>'}}};
   if(body.action==='admin_record_contract_acceptance'){order.contract_state='accepted';order.contract_accepted_at='2026-11-13T01:02:00Z';return{data:{ok:true}};}
-  if(body.action==='admin_activate_order'){order.status='site_created';order.site_id='9100';return{data:{ok:true}};}
+  if(body.action==='admin_activate_order'){order.status='site_created';order.site_id='9100';order.site_status='request_waiting';return{data:{ok:true}};}
   if(body.action==='admin_cancel_unpaid_order'&&body.confirm_unpaid===true){order.status='cancelled';return{data:{ok:true}};}
   throw Error('Unexpected contract mock action '+body.action);
  }}};

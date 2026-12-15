@@ -62,7 +62,8 @@ footer{padding:26px 0;color:#666;font-size:.64rem;border-top:1px solid var(--lin
 <div class="notice"><strong>お申込み後の流れ</strong><br>注文IDを発行すると、受付内容は運営側に届きます。その後、公式LINEから入力済みのメッセージを送信してください。</div>
 <button class="primary" id="orderBtn" type="button" disabled>この内容で見積りを依頼する（支払いは発生しません）</button>
 <a class="edit" href="website-order.html?resume=1">← 選択内容を変更する</a>
-<div class="error" id="error"></div>
+<div class="error" id="error" role="alert" style="font-size:16px;line-height:1.7"></div>
+<div id="pendingHelp" hidden style="padding:14px 0"><a style="font-size:16px;color:#f1cb87;text-decoration:underline" href="https://line.me/R/ti/p/@144dlsxp" target="_blank" rel="noopener noreferrer">公式LINEで受付時期を問い合わせる ↗</a></div>
 
 <section class="done" id="done">
 <div class="done-label">ORDER RECEIVED</div><h2>見積り依頼を受け付けました。</h2>
@@ -92,6 +93,7 @@ const summaryText=()=>[
  '制作プラン: '+planLabels[state.plan]+' ¥'+prices[state.plan].toLocaleString()+'〜',
  state.plan==='semi'?'デザイン: '+names[state.template]:null,
  '更新: '+updateLabels[state.update],
+ '広告: 各ページ下部にSHO WEB SUPPORTの制作案内が1件入ります。',
  '公開維持: 初年度は制作料金込み。2年目以降6,000円／年（税込・年払い）。自動更新・自動課金なし。',
  restorationNote,
  '公開URLの希望: '+(state.domain?'お客様の独自ドメインを相談（設定代行 ¥5,000〜（税込）＋実費）':'SHO標準URLを相談（正式URLは振込前に確認）'),
@@ -118,6 +120,7 @@ document.getElementById('downloadBtn').onclick=()=>{
   '制作プラン：'+planLabels[state.plan],
   state.plan==='semi'?'デザイン：'+names[state.template]:null,
   '更新：'+updateLabels[state.update],
+  '広告：各ページ下部にSHO WEB SUPPORTの制作案内が1件入ります。',
   '公開維持：初年度は制作料金込み。2年目以降6,000円／年（税込・年払い）',
   '継続申込みと入金で更新。自動更新・自動課金なし。',
   restorationNote,
@@ -212,7 +215,7 @@ function pendingAttempt(){
 termsCheck.addEventListener('change',()=>{document.getElementById('orderBtn').disabled=orderAccepted||!termsCheck.checked;});
 document.getElementById('orderBtn').onclick=async()=>{
  const btn=document.getElementById('orderBtn'),err=document.getElementById('error');
- if(btn.disabled||orderAccepted||!termsCheck.checked)return; btn.disabled=true;btn.textContent='注文IDを発行中…';err.classList.remove('show');
+ if(btn.disabled||orderAccepted||!termsCheck.checked)return; btn.disabled=true;btn.textContent='注文IDを発行中…';err.classList.remove('show');document.getElementById('pendingHelp').hidden=true;
  try{
   const attempt=pendingAttempt();
   const r=await fetch('https://tyhymvgjkoebetyypspj.supabase.co/functions/v1/website-order-api',{
@@ -220,6 +223,13 @@ document.getElementById('orderBtn').onclick=async()=>{
     body:JSON.stringify({hosting_offer_version:offer.version,hosting_offer_acknowledged:termsCheck.checked,plan:state.plan,template_style:state.template||'',update_plan:state.update,custom_domain:!!state.domain,custom_domain_note:'',extra_request:String(state.extraRequest||'').slice(0,1500),client_request_id:attempt.client_request_id,client_link_token:attempt.client_link_token,website:''})
   });
   const d=await r.json().catch(()=>({}));
+  if(r.status===409&&d?.code==='sales_release_pending'){
+    err.textContent='現在、Webでの見積り受付は準備中です。今回の受付は完了していません。入力内容をコピーして、公式LINEからご相談いただけます。';
+    err.classList.add('show');
+    document.getElementById('pendingHelp').hidden=false;
+    btn.textContent='受付開始後に再確認する';btn.disabled=false;
+    return;
+  }
   if(!r.ok||!d?.order?.order_code)throw new Error(d?.error||'注文IDを発行できませんでした。');
   try{localStorage.setItem(RECEIPT,JSON.stringify({state_key:JSON.stringify(state),order:d.order}));localStorage.removeItem(PENDING)}catch(storageError){console.warn('Receipt storage failed, but order was accepted',storageError)}
   // Track successful applications, not purchases. No order ID or personal information is sent.

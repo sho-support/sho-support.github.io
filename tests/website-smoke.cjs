@@ -136,6 +136,14 @@ async function checkLiveArchive(browser) {
     }
    }
    await page.goto(BASE+'website-support.html',{waitUntil:'domcontentloaded'});
+   check(await page.locator('.entry-rate').getAttribute('href')==='#pricing','Hero leads to prices');
+   check(await page.locator('#pricing').evaluate(e=>e.getBoundingClientRect().top<document.querySelector('.hosting-fee').getBoundingClientRect().top),'Base prices precede renewal terms');
+   assert.deepEqual(await page.locator('.pick-plan').evaluateAll(links=>links.map(x=>x.getAttribute('href'))),['one','semi','full'].map(key=>'website-order.html?plan='+key+'#choose-plan'));
+   if(process.env.QA_INLINE_SCREENSHOTS==='true'&&[360,1366].includes(width)){
+     const jpeg=(await page.screenshot({type:'jpeg',quality:76})).toString('base64');
+     const parts=jpeg.match(/.{1,4000}/g);
+     parts.forEach((data,i)=>console.log('SHO_UI_IMAGE sales-home-'+width+' '+i+'/'+parts.length+' '+data));
+   }
    const plans=page.locator('.plans-accordion details.plan-drop');
    check(await plans.count()===3,'Exactly three price plans');
    const borders=await plans.evaluateAll(els=>els.map(el=>getComputedStyle(el).borderTopColor));
