@@ -160,6 +160,8 @@ async function checkShareImages(page, check, outputDir) {
   check(errors.length===0,'No script failures: '+errors.join(';'));
   if(process.env.QA_SCREENSHOTS_DIR){mkdirSync(process.env.QA_SCREENSHOTS_DIR,{recursive:true});await page.screenshot({path:join(process.env.QA_SCREENSHOTS_DIR,'sales-setup-'+width+'.png'),fullPage:true});await page.goto(base+'website-order-confirm.html');await page.screenshot({path:join(process.env.QA_SCREENSHOTS_DIR,'annual-hosting-confirm-'+width+'.png'),fullPage:true});}
   await page.goto(base+'admin/readiness.html',{waitUntil:'domcontentloaded'});await page.locator('#privateChecks').waitFor();
+  check((await page.locator('#launchTasks').innerText()).includes('本番の振込先')&&await page.locator('#launchTasks li').count()>0,'Readiness shows unresolved actions');
+  check(await page.locator('#launchTasks a').first().getAttribute('href')==='sales-settings.html','Missing details open the protected settings page');
   check((await page.locator('#journeyStatus').innerText()).includes('未確認'),'Configuration cannot claim completed order-to-delivery testing');
   check(await page.locator('#lineFixture').isVisible(),'Owner can start the isolated LINE acceptance test');
   check(new URL(await page.locator('#openLineFixture').getAttribute('href')).origin==='https://line.me','Fixture opens only the official LINE link');

@@ -34,7 +34,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(5,5,6,.95);border-bottom
 <main class="wrap">
 <section class="hero"><h1>注文管理</h1><p>注文を開くと、次の作業とこれまでの記録を確認できます。</p></section>
 <details class="mini-fold" id="invites"><summary>バンドの無料招待・案内文を作る</summary>
-<div class="mini-fold-content"><p>招待したいバンドへ個別に送る文面です。コピーしても注文・送信は行いません。初回は2〜3組を目安に、対応できる分だけご案内ください。</p>
+<div class="mini-fold-content"><strong id="monitorStats"></strong><p>招待したいバンドへ個別に送る文面です。コピーしても注文・送信は行いません。初回は2〜3組を目安に、対応できる分だけご案内ください。</p>
 <label>ご案内の文面<textarea readonly rows="8" id="inviteText" style="display:block;width:100%;font-size:16px;line-height:1.7;padding:12px;background:#151515;color:#fff;border:1px solid #806b4f;border-radius:8px"></textarea></label>
 <button type="button" class="btn" id="copyInvite" disabled>案内文をコピー</button><p role="status" id="inviteStatus"></p>
 <p>受付後はLINEで相手と注文IDを照合し、該当の注文だけ「招待したバンドに無料で提供する」を選んでください。送信前に0円と宛先を確認します。実績掲載の許可は別途確認してください。</p></div></details>
@@ -113,7 +113,7 @@ import {savePaymentNotice} from '../website-payment-notice.js';
  document.querySelectorAll('#orderSearch,#statusFilter,#onlyLive').forEach(el=>el.addEventListener(el.id==='orderSearch'?'input':'change',applyFilters));
 
  async function showWork(panel,siteId){
-   if(!siteId){panel.textContent='入金確認後にSITE IDが発行されると制作管理を利用できます。';return;}
+   if(!siteId){panel.textContent='案件作成後にSITE IDが発行されると制作管理を利用できます。';return;}
    panel.textContent='制作状況を読み込み中…';
    try{
      const detail=await websiteApi('load_site',{site_id:siteId}),site=detail.site||{};
@@ -205,8 +205,10 @@ import {savePaymentNotice} from '../website-payment-notice.js';
    try{
      const [r,policy]=await Promise.all([api('admin_list_orders'),(async()=>{const {data,error}=await websiteSupabase.functions.invoke('website-sales-setup',{body:{action:'admin_commercial_policy_status'}});if(error||data?.error)return {ready:false,reason:data?.error||'販売準備設定が未反映です。正式見積りは送信できません。'};return data;})()]);
      policyReady=policy.ready===true;policyInfo=policy;
-     document.getElementById('copyInvite').disabled=!policyReady;
-     document.getElementById('inviteStatus').textContent=policyReady?'案内前に、一般の見積り受付が開始済みか確認してください。':'販売準備中です。まだ招待を送らないでください。';
+     const canInvite=policyReady&&policy.intake_open===true;
+     document.getElementById('copyInvite').disabled=!canInvite;
+     document.getElementById('inviteStatus').textContent=canInvite?'見積り受付は有効です。宛先を確認して個別にご案内ください。':'受付開始を確認できないため、招待文のコピーを停止しています。';
+     document.getElementById('monitorStats').textContent='無料提供　'+(Array.isArray(r.orders)?r.orders:[]).filter(o=>o.quote_request?.band_monitor&&o.status!=='cancelled').length+'件（読込済みの注文から取消分を除く）';
      document.getElementById('commercialStatus').textContent=policyReady?'承認済み販売条件：'+policy.version+'。見積りごとに全文を保存します。':(policy.reason||'販売条件が未承認です。正式見積りの送信を停止しています。');
      const orders=Array.isArray(r.orders)?r.orders:[];
      const businessOrders=orders.filter(x=>String(x.order_code)!=='9000001001');
@@ -270,11 +272,11 @@ import {savePaymentNotice} from '../website-payment-notice.js';
        const deadline=box?.querySelector('[data-payment-deadline]')?.value||'';
        const deliveryDays=Number(box?.querySelector('[data-delivery-days]')?.value||'');
        if(delivery.length<10||!deadline||!Number.isInteger(deliveryDays)||deliveryDays<1||deliveryDays>180)
-         return alert('制作範囲、納品までの日数、申込・支払期限を入力してください。');
+         return alert(monitor?'制作範囲、納品までの日数、無料提供の申込期限を入力してください。':'制作範囲、納品までの日数、申込・支払期限を入力してください。');
        const publicDomain=monitor?'':box?.querySelector('[data-public-domain]')?.value.trim().toLowerCase()||'';
        const domainConfirmed=box?.querySelector('[data-domain-confirm]')?.checked===true;
        const order=orders.find(o=>o.order_code===code);
-       if(monitor&&(/振込|入金|支払|円|¥|￥/.test(delivery)))return alert('無料提供の制作範囲には金額や支払い条件を記載しないでください。');
+       if(monitor&&(/振込|入金|支払|[0-9０-９]円|¥|￥/.test(delivery)))return alert('無料提供の制作範囲には金額や支払い条件を記載しないでください。');
        const total=finalAmount+Number(policyInfo?.hosting?.initial_fee_jpy||0)+(order?.plan==='one'&&order?.update_plan==='unlimited'?7000:0);
        if(!Number.isSafeInteger(finalAmount)||(!monitor&&finalAmount<Number(order?.amount_from||0)))return alert('基本料金以上の正式な確定金額を入力してください。');
        if(publicDomain&&!domainConfirmed)return alert('独自ドメインの場合は、管理権限と更新負担を確認してください。');

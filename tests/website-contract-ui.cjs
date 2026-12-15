@@ -44,6 +44,7 @@ const client=ready=>`
     });
     await page.goto(base+'admin/orders.html');
     await page.locator('.order-card > summary').click();
+    check(await page.locator('#copyInvite').isDisabled(),'Policy alone never authorizes invites while intake is unknown');
     await page.locator('[data-monitor]').check();
     check(!await page.locator('[data-final-amount]').isVisible(),'No paid amount for invitation');
     await page.locator('[data-delivery-terms]').fill('バンド紹介とライブ情報を掲載する1ページ');

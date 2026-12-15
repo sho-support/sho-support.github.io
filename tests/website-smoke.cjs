@@ -144,6 +144,7 @@ async function checkLiveArchive(browser) {
      const parts=jpeg.match(/.{1,4000}/g);
      parts.forEach((data,i)=>console.log('SHO_UI_IMAGE sales-home-'+width+' '+i+'/'+parts.length+' '+data));
    }
+   check(await page.locator('.hero-note').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=15),'Adjustment terms are readable');
    const plans=page.locator('.plans-accordion details.plan-drop');
    check(await plans.count()===3,'Exactly three price plans');
    const borders=await plans.evaluateAll(els=>els.map(el=>getComputedStyle(el).borderTopColor));

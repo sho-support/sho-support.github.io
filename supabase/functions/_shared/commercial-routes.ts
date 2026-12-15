@@ -54,7 +54,7 @@ export async function handleCommercialAction({body,admin,user,dependencies:d}:an
      else if(isTestBankMessage(bank?.value?.message))reason='テスト用の振込先は本番販売に使用できません。';
      else if(backup?.value?.attested!==true||!backup.value.reference||backup.value.attested_by!==p.approved_by||backup.value.attested_at!==p.approved_at)reason='現在の販売条件に対応するバックアップの実施確認が未登録です。';
     }
-    return d.json({ready:!reason,policy_ready:true,unpaid_cancellation_ready:mode,version:p.version,hosting:p.hosting,...(reason?{reason}:{})});
+    return d.json({ready:!reason,intake_open:mode&&Deno.env.get('WEBSITE_ORDER_INTAKE_OPEN')==='true',policy_ready:true,unpaid_cancellation_ready:mode,version:p.version,hosting:p.hosting,...(reason?{reason}:{})});
    }
    catch{return d.json({ready:false,unpaid_cancellation_ready:mode,reason:'販売条件が未承認・未設定です。維持費・解約・引き渡し・事業者情報を確定してください。'});}
   }

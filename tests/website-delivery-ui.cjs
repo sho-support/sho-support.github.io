@@ -62,6 +62,10 @@ async function main() {
           check(await credit.count()===1 && await credit.isVisible(),'Single studio credit visible');
           check(await credit.getAttribute('href')==='https://sho-web-support-preview.zodiac-suu.workers.dev/','Approved studio destination');
           check(await credit.evaluate(a=>a.offsetHeight>=44 && a.scrollWidth<=a.clientWidth+1 && a.getBoundingClientRect().right<=innerWidth+1),'Readable credit fits viewport');
+          if(width===360&&file==='index.html'&&process.env.QA_INLINE_SCREENSHOTS==='true'){
+            const parts=(await page.locator('[data-sho-credit]').screenshot({type:'jpeg',quality:90})).toString('base64').match(/.{1,4000}/g);
+            parts.forEach((data,i)=>console.log('SHO_UI_IMAGE credit-'+plan+' '+i+'/'+parts.length+' '+data));
+          }
           check((await page.title()).includes(site.title),plan+' title on '+file);
           check(await page.locator('h1').count()===1,plan+' headings');
           check(await page.locator('html').getAttribute('lang')==='ja','Japanese document language');
