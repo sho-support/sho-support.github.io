@@ -31,6 +31,39 @@ const client=ready=>`
  const check=(v,m)=>{assert.ok(v,m);checks++;};
  try{
   for(const width of widths){
+   {
+    const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+    const page=await context.newPage();page.setDefaultTimeout(6000);
+    page.on('dialog',async d=>d.accept());
+    await page.route('**/*',route=>{
+     const url=route.request().url();
+     if(url===base+'website-client.js')return route.fulfill({contentType:'text/javascript',body:client(true)
+       .replace("update_plan:'unlimited'","update_plan:'none'").replace('order.final_amount=22000','order.final_amount=body.final_amount')
+       .replace('order.quote_request={','order.quote_request={band_monitor:body.band_monitor,')});
+     return url.startsWith(base)?route.continue():route.abort();
+    });
+    await page.goto(base+'admin/orders.html');
+    await page.locator('.order-card > summary').click();
+    await page.locator('[data-monitor]').check();
+    check(!await page.locator('[data-final-amount]').isVisible(),'No paid amount for invitation');
+    await page.locator('[data-delivery-terms]').fill('バンド紹介とライブ情報を掲載する1ページ');
+    await page.locator('[data-delivery-days]').fill('14');
+    await page.locator('[data-payment-deadline]').fill('2027-01-05');
+    await page.locator('[data-quote]').click();
+    await page.locator('[data-contract]').waitFor({state:'attached'});
+    check(await page.evaluate(()=>window.__contractCalls.some(c=>c.band_monitor&&c.confirm_waiver&&c.final_amount===0)),'Explicit waiver');
+    check(!await page.locator('[data-monitor-start]').count(),'No start until accepted');
+    await page.locator('.mini-fold:has([data-accept-contract]) > summary').click();
+    await page.locator('[data-acceptance-reference]').fill('招待バンドの同意返信 12月16日');
+    await page.locator('[data-accept-contract]').click();
+    await page.locator('[data-monitor-start]').waitFor();
+    check(await page.locator('#nPay').innerText()==='0'&&!await page.locator('[data-payment-form]').count(),'Free order never asks for a bank receipt');
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No overflow on monitor');
+    await page.locator('[data-monitor-start]').click();
+    await page.locator('[data-resend]').waitFor();
+    check(!await page.locator('[data-download-payment]').count(),'No receipt for a free order');
+    await context.close();
+   }
    for(const ready of [false,true]){
     const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'}),external=[],errors=[],dialogs=[];
     await context.route('**/*',route=>{

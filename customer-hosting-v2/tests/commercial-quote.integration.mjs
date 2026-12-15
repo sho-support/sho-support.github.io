@@ -39,6 +39,33 @@ test('frozen commercial contract and acceptance on synthetic SQL and actual Edge
   }
   await db.exec('set role service_role');await savePolicy(commercialPolicy());
  });
+ await t.test('invited one-page band: no bank, no fictitious receipt, one site after consent',async()=>{
+  const o=await order('9190');
+  const req={action:'admin_send_final_quote',order_code:o.code,...quoteInput(0),band_monitor:true,confirm_waiver:true};
+  assert.equal((await send(req,'stranger')).status,403);
+  for(const patch of [{confirm_waiver:false},{final_amount:15000},{band_monitor:false},{quote_note:'追加請求'}])
+    assert.equal((await send({...req,...patch})).status,409);
+  for(const [id,plan,update] of [['9191','semi','free3'],['9192','one','unlimited']]){
+    const other=await order(id,plan,update);
+    assert.equal((await send({...req,order_code:other.code})).status,409);
+  }
+  const sent=await send(req);assert.equal(sent.status,200,JSON.stringify(sent.body));assert.equal(sent.body.final_amount,0);
+  const contract=(await send({action:'admin_contract_detail',order_code:o.code})).body.contract;
+  assert.match(contract.message,/初回合計 0円/);assert.match(contract.message,/年6,000円/);assert.match(contract.message,/広告/);
+  assert.doesNotMatch(contract.message,/架空の銀行|お振込先|入金確認|前払金/);
+  const start={action:'admin_activate_order',order_code:o.code,activate_monitor:true,quote_fingerprint:contract.fingerprint};
+  assert.equal((await send(start)).status,409);
+  assert.equal((await send({action:'admin_record_contract_acceptance',order_code:o.code,quote_fingerprint:contract.fingerprint,acceptance_reference:'無料提供に同意したテスト返信'})).status,200);
+  assert.equal((await send({...start,quote_fingerprint:HASH})).status,409);
+  assert.equal((await send({action:'admin_activate_order',order_code:o.code,...paidInput(15000)})).status,409);
+  const result=await send(start);assert.equal(result.status,200,JSON.stringify(result.body));assert.ok(result.body.site_id);
+  const count=h.messages.length;
+  assert.equal((await send(start)).body.already_active,true);
+  assert.equal(h.messages.length,count);
+  const row=(await q('select * from public.website_orders where order_code=$1',[o.code])).rows[0];
+  assert.equal(row.status,'site_created');assert.equal(row.selections.final_quote_amount,0);
+  assert.equal(row.selections.prepaid_notice,undefined);
+ });
  for(const[i,plan]of ['one','semi','full'].entries())await t.test(plan+': quotation -> explicit operator-attested customer acceptance -> atomic paid activation',async()=>{
   const o=await order(String(9110+i),plan);
   const before=await send({action:'admin_activate_order',order_code:o.code,...paidInput(o.amount)});assert.equal(before.status,409);

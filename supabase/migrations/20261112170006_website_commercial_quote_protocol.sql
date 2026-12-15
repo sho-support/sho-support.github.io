@@ -28,9 +28,21 @@ begin
  amount=(p_snapshot->>'production_amount_jpy')::integer;
  updates=case when o.plan='one' and o.update_plan='unlimited' then 7000 else 0 end;
  initial_fee=(policy->'hosting'->>'initial_fee_jpy')::integer;
+ if p_snapshot->>'offer_kind'='band_monitor' then
+   if o.plan is distinct from 'one' or o.update_plan is distinct from 'none' or o.amount_from is distinct from 15000
+      or coalesce(to_jsonb(o)->>'custom_domain','false')<>'false' or coalesce(trim(to_jsonb(o)->>'extra_request'),'')<>''
+      or p_snapshot->'request'->'band_monitor' is distinct from 'true'::jsonb
+      or p_snapshot->'request'->>'public_domain' is distinct from 'free'
+      or p_snapshot->'prepaid_notice_version' is distinct from '0'::jsonb
+      or amount is distinct from 0 or initial_fee is distinct from 0 then
+     raise exception 'Invalid band monitor terms';
+   end if;
+ elsif p_snapshot->'request' ? 'band_monitor' or p_snapshot->>'prepaid_notice_version'='0' then
+   raise exception 'Invalid quotation type';
+ end if;
  if p_snapshot is null or p_snapshot->>'schema'<>'1' or p_snapshot->>'order_code' is distinct from p_order
    or p_snapshot->>'plan' is distinct from o.plan or p_snapshot->>'public_url' is distinct from u.public_url
-   or amount is null or amount<greatest(coalesce(o.amount_from,0),case o.plan when 'one' then 15000 when 'semi' then 22000 else 30000 end)
+   or amount is null or (p_snapshot->>'offer_kind' is distinct from 'band_monitor' and amount<greatest(coalesce(o.amount_from,0),case o.plan when 'one' then 15000 when 'semi' then 22000 else 30000 end))
    or initial_fee is null or initial_fee<0 or initial_fee>3000000
    or (p_snapshot->>'hosting_initial_fee_jpy')::integer is distinct from initial_fee
    or (p_snapshot->>'update_initial_fee_jpy')::integer is distinct from updates
@@ -186,6 +198,12 @@ begin
  end if;
  if new.status='site_created' and old.status is distinct from 'site_created'
    and exists(select 1 from public.website_hosting_urls where order_code=new.order_code) then
+  if after_quote->'snapshot'->>'offer_kind'='band_monitor' and
+    (after_quote->>'recipient' is distinct from new.line_user_id or new.selections ? 'prepaid_notice'
+     or new.selections->'final_quote_amount' is distinct from '0'::jsonb or new.plan is distinct from 'one'
+     or new.update_plan is distinct from 'none') then
+    raise exception 'Free offer must retain the accepted recipient and zero total';
+  end if;
   if new.selections->'commercial_quote'->>'state' is distinct from 'accepted'
     or coalesce(new.selections->'commercial_quote'->>'accepted_at','')=''
     or coalesce(new.selections->'commercial_quote'->>'acceptance_reference','')=''

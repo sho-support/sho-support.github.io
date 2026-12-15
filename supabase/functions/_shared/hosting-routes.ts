@@ -72,6 +72,24 @@ export async function handleHostingAction({req,body,admin,user,dependencies:d}:a
       '制作データの保存先は自動管理します。保存先の変更は個別の移管確認が必要です。'},409);
     if(action==='admin_activate_order'){
       const code=String(body.order_code||'').trim().toUpperCase();
+      if(body.activate_monitor===true){
+        const order=await one(admin,'website_orders','order_code',code);
+        const quote=order?.selections?.commercial_quote;
+        if(!quote||quote.state!=='accepted'||quote.snapshot?.offer_kind!=='band_monitor'||
+           quote.snapshot.initial_total_jpy!==0||quote.fingerprint!==body.quote_fingerprint||
+           quote.recipient!==order.line_user_id||!order.line_user_id)
+          return d.json({error:'同意確認済みの無料提供案件だけ開始できます。'},409);
+        const key=randomKey();
+        const result=await hostingRpc(admin,'activate_order',{p_actor:user.id,p_order:code,p_key_hash:await hostingHash(key)});
+        if(result.already_active)return d.json({ok:true,...result,warning:'作成済みです。必要に応じて入力URLを再送してください。'});
+        const intake=hostedCustomerLink('website-intake.html',result.site_id,key,true);
+        let delivered=false;
+        try{
+          const sent=await d.linePush(order.line_user_id,'無料提供へのご同意ありがとうございます。制作と初年度の公開維持は0円です。振込不要です。こちらから制作内容と写真を送ってください。\n'+intake);
+          delivered=sent.ok===true&&!sent.skipped;
+        }catch{ /* the site already exists, only the delivery needs a retry */ }
+        return d.json({ok:true,...result,...(delivered?{}:{warning:'案件作成済み。入力URLをLINEで再送してください。'})});
+      }
       let payment;
       try{payment=readPrepaidInput(body);}catch(error:any){return d.json({error:error.message},400);}
       await reserveHostingUrl(admin,user.id,code);

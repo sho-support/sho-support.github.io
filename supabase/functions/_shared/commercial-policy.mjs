@@ -26,31 +26,55 @@ export function validateCommercialPolicy(value,now=new Date()){
 export function quoteRequest(body){
   const deliveryDays=Number(body.delivery_days);
   if(!Number.isSafeInteger(deliveryDays)||deliveryDays<1||deliveryDays>180)throw Error('納品期限を1〜180日で入力してください。');
-  return {production_amount:money(Number(body.final_amount),'制作料金'),public_domain:String(body.public_domain||'').trim().toLowerCase(),
+  const monitor=body.band_monitor===true;
+  if(monitor&&(body.confirm_waiver!==true||body.final_amount!==0))throw Error('無料提供には0円と管理者の明示確認が必要です。');
+  return {...(monitor?{band_monitor:true}:{}),production_amount:money(Number(body.final_amount),'制作料金'),public_domain:String(body.public_domain||'').trim().toLowerCase(),
     quote_note:String(body.quote_note||'').trim().slice(0,500),delivery_terms:text(body.delivery_terms,10,240,'制作範囲'),delivery_days:deliveryDays,
     payment_deadline:text(body.payment_deadline,10,10,'お支払・申込期限')};
 }
 export function sameQuoteRequest(a,b){return a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);}
 export function makeCommercialQuote({policy,order,request,publicUrl,bankMessage,quoteId,now=new Date()}){
   const p=validateCommercialPolicy(policy,now),plan=plans[order.plan];
-  if(!plan||request.production_amount<Math.max(plan.minimum,Number(order.amount_from||0)))throw Error('基本料金未満の見積りは送信できません。');
+  const monitor=request.band_monitor===true;
+  if(monitor&&(order.plan!=='one'||order.update_plan!=='none'||order.custom_domain||order.extra_request?.trim()||
+    Number(order.amount_from)!==15000||request.production_amount!==0||request.public_domain!=='free'||p.hosting.initial_fee_jpy!==0))
+    throw Error('無料提供は標準URL・1ページ・都度払い・追加依頼なしの案件に限ります。');
+  if(!monitor&&(!plan||request.production_amount<Math.max(plan.minimum,Number(order.amount_from||0))))throw Error('基本料金未満の見積りは送信できません。');
   if(!uuid.test(quoteId||''))throw Error('見積り識別子が不正です。');
   const today=new Date(+now+9*3600000).toISOString().slice(0,10),deadline=request.payment_deadline;
   const due=new Date(deadline+'T00:00:00Z'),maxDeadline=new Date(+new Date(today+'T00:00:00Z')+30*86400000).toISOString().slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(deadline)||!Number.isFinite(+due)||due.toISOString().slice(0,10)!==deadline||deadline<today||deadline>maxDeadline)throw Error('申込・支払期限は本日から30日以内の実在する日付にしてください。');
   if(!Number.isSafeInteger(request.delivery_days)||request.delivery_days<1||request.delivery_days>180)throw Error('納品期限を1〜180日で入力してください。');
-  const deliveryWindow='入金確認と必要素材の受領がともに揃った日の翌日から'+request.delivery_days+'日以内。お客様の素材・ご確認待ち等で期限を変更する場合は、理由と新しい期限をLINEで確認します。';
+  const deliveryWindow=(monitor?'同意確認と必要素材の受領がともに揃った日の翌日から':'入金確認と必要素材の受領がともに揃った日の翌日から')+request.delivery_days+'日以内。お客様の素材・ご確認待ち等で期限を変更する場合は、理由と新しい期限をLINEで確認します。';
   const url=new URL(publicUrl);
   if(url.protocol!=='https:'||url.pathname!=='/'||url.search||url.hash||url.username||url.password||/(?:^|\.)(?:workers\.dev|github\.io|sho-support\.com|netlify\.app)$/.test(url.hostname))throw Error('顧客専用の正式URLが未確定です。');
   const update=order.plan==='one'&&order.update_plan==='unlimited'?7000:0;
   const total=request.production_amount+p.hosting.initial_fee_jpy+update;
   if(total>3000000)throw Error('見積り合計額の上限を超えています。');
-  const bank=text(bankMessage,15,800,'振込先');
-  if(isTestBankMessage(bank))throw Error('テスト用の振込先は正式見積りに使用できません。');
+  const bank=monitor?'':text(bankMessage,15,800,'振込先');
+  if(!monitor&&isTestBankMessage(bank))throw Error('テスト用の振込先は正式見積りに使用できません。');
   const snapshot={schema:1,quote_id:quoteId,policy:p,order_code:order.order_code,plan:order.plan,update_plan:order.update_plan||'none',
     production_amount_jpy:request.production_amount,hosting_initial_fee_jpy:p.hosting.initial_fee_jpy,update_initial_fee_jpy:update,
     initial_total_jpy:total,public_url:url.href,delivery_terms:request.delivery_terms,delivery_window:deliveryWindow,
-    prepaid_notice_version:1,payment_deadline:deadline,request:structuredClone(request)};
+    ...(monitor?{offer_kind:'band_monitor',prepaid_notice_version:0}:{prepaid_notice_version:1}),payment_deadline:deadline,request:structuredClone(request)};
+  if(monitor){
+    const message=[
+      '【SHO WEB SUPPORT｜バンド限定・無料制作のご案内】',
+      '注文ID '+order.order_code+' ／ 見積りID '+quoteId+' ／ 条件版 '+p.version,
+      '初回合計 0円。1ページの制作と初回公開から12か月の公開維持が無料です。お振込みは不要です。',
+      '正式URL '+url.href,'制作範囲 '+request.delivery_terms,'納品期限 '+deliveryWindow,
+      'ページ下部にはSHO WEB SUPPORTの制作案内（広告）が1件入ります。制作事例としての紹介には別途許可をいただきます。',
+      '公開後30日間は制作範囲内の調整が無料です。追加の作業は別途お見積りし、ご承諾後に行います。',
+      '2年目以降は希望時のみ年6,000円（税込・年払い）。満了30日前までにご案内します。更新申込みと入金がない場合は満了で公開を停止します。自動課金はありません。',
+      p.restoration?'満了後90日以内の標準復元は任意です。'+restorationPrice():'',
+      '終了・引き渡し '+p.terms.handover,'制作物の権利 '+p.terms.rights,'情報の取扱い '+p.terms.data,
+      'バックアップ '+p.terms.backup,'サポート '+p.terms.support,'事業者・連絡先 '+p.terms.provider,
+      'ご質問・辞退は公式LINEへ。無料分のキャンセル料はかかりません。',
+      'ご希望の場合は'+deadline+'（日本時間）までに「注文ID '+order.order_code+' の無料提供条件に同意します」とご返信ください。'
+    ].filter(Boolean).join('\n');
+    if(request.quote_note||message.length>4800)throw Error('無料提供では見積り補足を空欄にし、送信内容の長さを確認してください。');
+    return {snapshot,message,total};
+  }
   const lines=[
     '【SHO WEB SUPPORT 正式見積り・契約条件】',
     '注文ID：'+order.order_code+'／条件版：'+p.version,'見積りID：'+quoteId,
