@@ -10,6 +10,7 @@ const card=`<!-- HOSTING_OFFER_START -->
 <p>SHO管理で公開を継続する場合の料金です。満了30日前までにご案内し、継続のお申込みと入金で12か月更新します。<strong>自動更新・自動課金はありません。</strong></p>
 <p><strong>満了後の標準復元（希望時）</strong> 満了後${HOSTING_RESTORATION.request_days}日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。${restorationPrice()}。公開維持は再公開日から${HOSTING_RESTORATION.hosting_months}か月です。<a href="website-terms.html#hosting-restoration">標準復元の条件</a></p>
 <p>公開環境・HTTPS・公開版の保管・障害時の復旧対応が対象です。写真や文章などの内容更新、大幅な変更、お客様名義ドメインの取得・更新実費は別料金です。終了・引き渡し条件は<a href="website-terms.html">利用条件</a>をご確認ください。</p>
+<p><strong>制作元の広告について</strong>　全プラン共通で、各ページの下部にSHO WEB SUPPORTのホームページ制作案内を1件掲載します。無料提供の場合も同じです。掲載イメージは<a href="website-faq.html#credit">よくある質問</a>でご確認ください。</p>
 </section>
 <!-- HOSTING_OFFER_END -->`;
 const targets=['website-support.html','website-create.html','band-homepage.html','website-order.html','website-order-confirm.html','website-faq.html','website-legal.html','website-terms.html','website-payment.html'];

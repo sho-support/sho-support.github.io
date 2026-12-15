@@ -1,5 +1,5 @@
 import {budgetedAI} from '../_shared/guarded-ai.ts';
-import {workerSalesLinks} from '../_shared/hosting-sales-links.mjs';
+import {workerSalesLinks,withStudioCredit} from '../_shared/hosting-sales-links.mjs';
 import {requireIntakeAssets} from '../_shared/intake-assets.ts';
 import {cloudflareHostingEnabled,blockLegacyPages} from '../_shared/hosting-mode.ts';
 import {hostingMapping,freezeHostingRelease,beginHostingSourceBranch} from '../_shared/hosting-service.ts';
@@ -218,6 +218,7 @@ async function processJob(siteId=''){
   }
   if(issues.length&&!semi&&!staged){ai=await buildAI({...context,correction:{issues,files}});files=filesOK(ai.files);issues=validateGenerated(files,assets,plan);}
   if(issues.length)throw new Error('制作ファイル検査に失敗：'+issues.join(' / '));
+  if(cloudflareHostingEnabled())files=withStudioCredit(files);
   // Lightweight pageview counting is enabled only when the server sees 'live'.
   // Generated draft and owner-preview visits never count.
   if(!cloudflareHostingEnabled()){

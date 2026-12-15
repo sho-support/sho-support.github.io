@@ -22,6 +22,7 @@ function drawPriceImage() {
     ['公開後の内容更新', priceRows('.update-prices summary', 'b', 'strong')],
   ];
   const notes = [
+    '全プラン共通で、各ページ下部に制作元の広告を1件掲載します。',
     '公開後30日間は、プラン内の調整が無料。',
     '公開維持は継続申込み制。自動更新・自動課金なし。',
     ...(restoration ? [`満了後${restoration.request_days}日以内の申込み。${restoration.price_label}。`] : []),
