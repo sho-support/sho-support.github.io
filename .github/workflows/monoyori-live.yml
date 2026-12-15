@@ -354,3 +354,5 @@ jobs:
           retention-days: 7
 
 # Revalidate pinned Monoyori and fresh feed before 2026-12-10 delivery.
+
+# Recheck existing Monoyori credentials and pinned release on 2026-12-15 evening.
