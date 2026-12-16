@@ -1,0 +1,31 @@
+name: Check sales Cloudflare access
+on:
+  push:
+    branches: [architecture/sales-cloudflare]
+    paths: ['.github/workflows/sales-access-check.yml']
+permissions: {}
+jobs:
+  check:
+    if: contains(github.event.head_commit.message, '[check-sales-access]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: customer-hosting-preview
+    steps:
+      - name: Read only Cloudflare token and account status
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node <<'JS'
+          (async()=>{
+            const {TOKEN,ACCOUNT}=process.env;
+            if(!TOKEN||!ACCOUNT)throw Error('Missing preview configuration');
+            for(const path of ['user/tokens/verify','accounts/'+ACCOUNT,'accounts/'+ACCOUNT+'/workers/scripts','accounts/'+ACCOUNT+'/r2/buckets']){
+              const r=await fetch('https://api.cloudflare.com/client/v4/'+path,{redirect:'error',headers:{Authorization:'Bearer '+TOKEN}});
+              const body=await r.json().catch(()=>({}));
+              const ok=r.ok && body.success && (!path.startsWith('user/') || body.result?.status==='active');
+              console.log('CF_CHECK',path.replace(ACCOUNT,'account'),r.status,ok?'PASS':'FAIL',Number(body.errors?.[0]?.code||0));
+              if(!ok){process.exitCode=1;if(path.startsWith('user/'))break;}
+            }
+          })().catch(()=>{console.log('Check unavailable');process.exitCode=1});
+          JS
