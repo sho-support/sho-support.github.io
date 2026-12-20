@@ -266,7 +266,7 @@ jobs:
                 for(const width of [320,390,1440]){
                   await page.setViewportSize({width,height:1000});
                   const proof=await page.evaluate(()=>({text:document.querySelector('.product-story')?.innerText||'',photos:[...document.querySelectorAll('.story-cover img')].filter(x=>x.complete&&x.naturalWidth>0).length,buy:document.querySelectorAll('[data-buy]').length,overflow:document.documentElement.scrollWidth>innerWidth}));
-                  if(!proof.text.includes('2026年12月7日')||!proof.text.includes('55.63円')||!proof.text.includes('153.54円')||!proof.text.includes('期限付き表示は終了しました')||!proof.text.includes('現在買える価格として案内しません')||!proof.text.includes('2,400円')||!proof.text.includes('12月6日付')||!proof.text.includes('60日以上')||!proof.text.includes('96日')||!proof.text.includes('2026年10月9日')||!proof.photos||!proof.buy||proof.overflow)throw Error('Water guide verification failed '+JSON.stringify(proof));
+                  if(!proof.text.includes('2026年12月21日')||!proof.text.includes('55.63円')||!proof.text.includes('153.54円')||!proof.text.includes('到着後60日を保証する意味でもありません')||!proof.text.includes('開栓後は表の保管日数の対象外')||!proof.text.includes('2,400円')||!proof.text.includes('12月20日付')||!proof.text.includes('60日以上')||!proof.text.includes('96日')||!proof.text.includes('2026年10月9日')||!proof.photos||!proof.buy||proof.overflow)throw Error('Water guide verification failed '+JSON.stringify(proof));
                   results.push({water_guide:true,width,photos:proof.photos,buy:proof.buy,overflow:proof.overflow});
                 }
               }
