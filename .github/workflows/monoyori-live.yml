@@ -156,7 +156,7 @@ jobs:
           if((await page.locator('#unit-verdict').innerText()).includes('0.00円安い'))throw Error('Nonzero difference rendered as zero');
           await page.locator('#a-price').fill('10001');await expect('候補B');await expect('0.01円未満');
           await page.locator('#a-price').fill('10000');await expect('同じ');
-          await page.getByRole('button',{name:'計算例に戻す'}).click();await expect('候補B');
+          await page.getByRole('button',{name:'計算例に戻す'}).click();await page.waitForFunction(()=>document.getElementById('result-b').innerText.includes('55.00'));await expect('候補B');
           if(!(await page.locator('#result-b').innerText()).includes('55.00'))throw Error('Reset failed');
           if(await page.locator('a[href="../stories/sparkling-water-case-cost"]').count()!==1||await page.locator('a[href="../stories/yokumoku-delices-gift"]').count()!==1)throw Error('Missing calculator article paths');
           for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Calculator overflow '+width);}
