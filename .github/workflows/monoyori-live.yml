@@ -351,6 +351,49 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/notify_live_search.js
+      - name: Observe public Monoyori even when publication is blocked
+        if: always()
+        continue-on-error: true
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
+        run: |
+          node <<'JS'
+          const fs=require('fs'),{chromium}=require('playwright');
+          (async()=>{
+            const origin='https://sho-monoyori-review.zodiac-suu.workers.dev',report={checked_at:new Date().toISOString(),read_only:true,publication_success_claimed:false,qa_parameter:true,pages:[]};
+            let browser;
+            try{
+              try{const r=await fetch(origin+'/portal-assets/rakuten-feed.json?qa=1');report.feed={http_status:r.status};if(r.ok){const d=await r.json();report.feed.updated_at=d.updated_at;report.feed.items=(d.items||[]).length;report.feed.expired_items=(d.items||[]).filter(x=>Date.parse(x.expires_at)<=Date.now()).length;}}
+              catch(e){report.feed={error:String(e.message).slice(0,200)};}
+              browser=await chromium.launch();
+              for(const width of [320,390,1440]){
+                const page=await browser.newPage({viewport:{width,height:1000}});
+                for(const path of ['/products/','/products/stories/sparkling-water-case-cost','/products/tools/unit-price']){
+                  try{
+                    const response=await page.goto(origin+path+'?qa=1',{waitUntil:'domcontentloaded',timeout:25000});
+                    await page.waitForLoadState('networkidle',{timeout:12000}).catch(()=>{});
+                    const proof=await page.evaluate(()=>{
+                      const visible=x=>!!x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden';
+                      const initial=window.CATALOG_INITIAL?.items||[],expired=new Set(initial.filter(x=>Date.parse(x.expires_at)<=Date.now()).map(x=>x.id));
+                      return {canonical:document.querySelector('link[rel="canonical"]')?.href||null,title:document.title,overflow:document.documentElement.scrollWidth>innerWidth,visible_categories:[...document.querySelectorAll('#category-grid .category-card')].filter(visible).length,visible_purchase_links:[...document.querySelectorAll('a[data-buy]')].filter(visible).map(x=>({id:x.dataset.buy,host:new URL(x.href).hostname,expired_initial_offer:expired.has(x.dataset.buy)})),visible_product_photos:[...document.querySelectorAll('img.product-image')].filter(visible).map(x=>({loaded:x.complete&&x.naturalWidth>0})),new_consumption_table:!!document.querySelector('.water-consumption-plan'),unit_article_links:[...document.querySelectorAll('.unit-tool a[href*="stories/"]')].map(x=>new URL(x.href).pathname)};
+                    });
+                    const row={width,path,http_status:response?.status(),...proof};
+                    if(path.includes('tools/unit-price')&&response?.ok()){
+                      row.calculator={initial:await page.locator('#unit-verdict').innerText(),initial_b:await page.locator('#result-b').innerText()};
+                      await page.locator('#b-ship').fill('300');row.calculator.shipping300=await page.locator('#unit-verdict').innerText();
+                      await page.locator('#b-count').fill('0');row.calculator.zero_count=await page.locator('#unit-verdict').innerText();
+                      row.calculator.passed=row.calculator.initial.includes('候補B')&&row.calculator.initial_b.includes('55.00')&&row.calculator.shipping300.includes('候補A')&&row.calculator.zero_count.includes('入力が揃う');
+                    }
+                    report.pages.push(row);
+                    await page.screenshot({path:'review-proof/live-observation-'+width+'-'+(path.includes('tools')?'unit-tool':path.includes('stories')?'water-guide':'home')+'.png',fullPage:true});
+                  }catch(e){report.pages.push({width,path,error:String(e.message).slice(0,250)});}
+                }
+                await page.close();
+              }
+            }catch(e){report.error=String(e.message).slice(0,250);}
+            finally{if(browser)await browser.close();fs.mkdirSync('review-proof',{recursive:true});fs.writeFileSync('review-proof/live-observation.json',JSON.stringify(report,null,2));console.log('MONOYORI_READ_ONLY_LIVE_OBSERVATION '+JSON.stringify(report));}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
       - name: Save public review evidence
         if: always()
         uses: actions/upload-artifact@v4
