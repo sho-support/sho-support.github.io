@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: 3c39f2728676573623ae73b401eff6831d2bb04f
+          ref: 7153d15f123acfddcb551bc3b67049b170486dbc
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -212,7 +212,7 @@ jobs:
             const page=await browser.newPage({viewport:{width,height:1000}});
             const response=await page.goto('http://127.0.0.1:8769/products/stories/tiger-wakuko-pcm-n080-morning-cups.html');await page.waitForLoadState('networkidle');
             const v=await page.evaluate(()=>({text:document.querySelector('.product-story').innerText,photo:[...document.querySelectorAll('.story-cover img')].some(x=>x.complete&&x.naturalWidth>0),src:document.querySelector('.story-cover img')?.src,buy:document.querySelectorAll('.story-purchase [data-buy]').length,columns:getComputedStyle(document.querySelector('#catalog-grid')).gridTemplateColumns.trim().split(/\s+/).length,sources:document.querySelectorAll('.product-story section ul a').length,tool:!!document.querySelector('a[href*="tools/unit-price"]'),related:!!document.querySelector('a[href="tfal-aprecia-lock-08l-how-to-choose.html"]'),overflow:document.documentElement.scrollWidth>innerWidth}));
-            if(response.status()!==200||!v.photo||v.src!=='https://thumbnail.image.rakuten.co.jp/@0_mall/tiger-online/cabinet/white_back/imgrc0086330303.jpg?_ex=400x400'||v.buy!==1||v.columns!==1||v.sources<2||!v.tool||!v.related||v.overflow||!v.text.includes('4,980円')||!v.text.includes('水温・室温23℃')||!v.text.includes('12月11日付')||!v.text.includes('0.01kg')||!v.text.includes('900mL'))throw Error(JSON.stringify({width,...v}));
+            if(response.status()!==200||!v.photo||v.src!=='https://thumbnail.image.rakuten.co.jp/@0_mall/tiger-online/cabinet/white_back/imgrc0086330303.jpg?_ex=400x400'||v.buy!==1||v.columns!==1||v.sources<2||!v.tool||!v.related||v.overflow||!v.text.includes('4,980円')||!v.text.includes('水温・室温23℃')||!v.text.includes('12月11日付')||!v.text.includes('0.01kg')||!v.text.includes('900mL')||!v.text.includes('保温機能はない')||!v.text.includes('本体を丸洗いしない')||!v.text.includes('12月21日・19日付')||v.text.includes('最短12月16日お届け'))throw Error(JSON.stringify({width,...v}));
             results.push({width,photo:v.photo,buy:v.buy,overflow:v.overflow,passed:true});
             if([320,390,1440].includes(width))await page.screenshot({path:'review-proof/tiger-story-'+width+'.png',fullPage:true});await page.close();
           }fs.writeFileSync('review-proof/tiger-story-prepublication.json',JSON.stringify(results,null,2));console.log('PASS ten Tiger article rendering passes');
