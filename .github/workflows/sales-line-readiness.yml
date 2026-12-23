@@ -3,6 +3,7 @@ on:
   push:
     branches: [architecture/sales-cloudflare]
     paths:
+      - 'sales-hosting/qa/line-readiness-request.json'
       - 'supabase/functions/website-sales-readiness/**'
       - 'sales-hosting/verify-line-readiness.mjs'
       - 'customer-hosting-v2/tests/sales-readiness.test.mjs'

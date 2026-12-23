@@ -3,6 +3,7 @@ on:
   push:
     branches: [architecture/sales-cloudflare]
     paths:
+      - 'sales-hosting/qa/production-r2-request.json'
       - 'sales-hosting/production-r2-check/**'
       - 'sales-hosting/verify-production-r2.mjs'
       - 'sales-hosting/tests/production-r2-check.test.mjs'
