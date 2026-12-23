@@ -70,6 +70,8 @@ jobs:
           node-version: '22'
       - name: Verify all temporary backup and QA endpoints deny unauthenticated requests
         run: node sales-hosting/verify-assets-closed.mjs
+      - name: Verify unpublished customer domains over HTTPS
+        run: node sales-hosting/qa/verify-customer-https.mjs
 
   crypto:
     needs: contract

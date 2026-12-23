@@ -14,9 +14,9 @@
 <label>連絡が取れる電話番号<input id="phone" type="tel" maxlength="40" autocomplete="tel"></label>
 <label>問い合わせ先<input id="contact" maxlength="180" placeholder="連絡先メールアドレスまたは公式LINEの連絡先"></label>
 <p class="note">公開ページからの開示請求には、契約判断前に遅滞なく情報を提供する運用が必要です。正式見積りには上記情報を含めます。</p></section>
-<section class="card"><h2>振込先</h2><p id="bankMode" class="note"></p><label>銀行・支店・口座種別・口座番号・名義<textarea id="bank_message" maxlength="800" autocomplete="off"></textarea></label><button id="replaceBank" class="secondary" type="button" hidden>本番の振込先に差し替える</button><p class="note">本番の振込先はこの欄で一括管理します。差し替えて保存した内容は、これから作る正式見積りに反映します。送信済みの見積りは勝手に書き換えません。</p></section>
+<section class="card"><h2>振込先</h2><p id="bankMode" class="note"></p><label>銀行・支店・口座種別・口座番号・名義<textarea id="bank_message" rows="6" placeholder="銀行名&#10;支店名&#10;普通または当座&#10;口座番号&#10;口座名義（カナ）" maxlength="800" autocomplete="off"></textarea></label><button id="replaceBank" class="secondary" type="button" hidden>本番の振込先に差し替える</button><p class="note">銀行名、支店名、口座種別、口座番号、名義を1行ずつ入力してください。差し替えて保存した内容は、これから作る正式見積りに反映します。送信済みの見積りは勝手に書き換えません。</p></section>
 <section class="card"><h2>契約条件の原案</h2><p>料金・制作開始・修正・解約・引き渡しなど、お客様との約束です。標準案を入れてあります。一から文章を書く必要はありません。</p><p class="note">初年度の公開維持費は制作料金込み、2年目から年6,000円。公開後30日の範囲内調整、自動更新・自動課金なし。下の項目を開いて確認・修正できます。仮受付は無料です。正式見積りに制作範囲・納品期限・総額を記載し、着金後に受領・承諾通知書を交付します。バックアップ等の未実施事項を実施済みとして承認しないでください。</p><div id="terms"></div></section>
-<section class="card"><h2>バックアップの実施確認</h2><p class="note">2026年11月18〜19日実施。DBの永続64テーブルと素材9件を別保管し、復元した内容との一致を確認しています。</p><label>別保管と復元試験の記録<input id="backup_reference" maxlength="240" placeholder="記録名と実施日"></label><p class="note">確認欄は、この復元試験の結果を承認するときに使います。</p></section>
+<section class="card"><h2>バックアップの実施確認</h2><p class="note">2026年12月24日、注文などのデータ64テーブルと素材9件を別の環境に復元し、元の内容と照合しました。暗号化した控えは別に保存済みです。公開用R2の顧客ファイルは0件でした。</p><label>別保管と復元試験の記録<input id="backup_reference" maxlength="240" placeholder="記録名と実施日"></label><p class="note">確認欄は、この復元試験の結果を承認するときに使います。</p></section>
 <section class="card"><h2>保存前の確認</h2>
 <label class="tick"><input id="confirm_terms" type="checkbox"><span><strong>販売条件</strong>振込前に制作範囲・総額・納品期限を提示し、入金後に通知書を交付します。表示されたキャンセル・返金・更新の条件で運用します。</span></label>
 <label class="tick"><input id="confirm_disclosure" type="checkbox"><span><strong>事業者情報と振込先</strong>入力した情報を確認しました。開示の請求があれば、その方が申込みを決める前に案内します。</span></label>
@@ -30,7 +30,7 @@ const form=document.getElementById('salesForm'),status=document.getElementById('
 const checks=['confirm_terms','confirm_disclosure','confirm_backup'];
 const saveResult=document.getElementById('saveResult'),saveDraft=document.getElementById('saveDraft');
 let bankIsTest=false,approved=false,saving=false;
-const verifiedBackupReference='2026-11-18〜19 JST｜DB・Storageの暗号化別保管と復元照合（SALES_BACKUP_RESTORE_20261118）';
+const verifiedBackupReference='2026-12-24 JST｜DB 64テーブル・素材9件の復元照合と暗号化別保管（51377385951 / 51377624059）';
 const labels={hosting:'公開維持・URL',cancellation:'キャンセル・返金',handover:'解約・引き渡し',rights:'素材・制作物の権利',data:'データの保管・削除',backup:'バックアップ・復旧',support:'サポート範囲',update_billing:'内容更新料の扱い'};
 const cancellationDraft='振込前は、見積りに同意した後でも公式LINEで無料でキャンセルできます。公開・納品前のお客様都合の解約では、事前に合意した完了工程の対価と、事前に同意された取消不能な外部実費のみを、重複なく法令で許される範囲で精算します。着手前の制作料金は0円です。解約に伴う違約金や予定損害賠償額は、同種の消費者契約で生じる平均的な損害額を上限とします。内訳を示し、残額を返金します。返金の振込手数料は当方が負担します。お客様が最終承認した内容を公開または納品した後は、お客様都合による制作料金の返金は原則お受けしません。未提供の有料維持・更新の料金は別途精算します。仕様との不一致や当方の事情がある場合の修正、減額、解除・返金、損害賠償など、法令上の権利は妨げません。';
 const previousCancellationDraft='振込前は、見積りに同意した後でも、公式LINEへのご連絡で無料でキャンセルできます。最終確認で承認いただいた内容を公開または納品した後は、好みの変更などお客様都合による制作料金の返金は原則お受けしません。公開・納品前に解約する場合は、見積りで合意した完了済み工程の対価（着手前は0円）と事前に同意を得た取消不能な外部実費を、法令で認められる範囲で差し引き、残額を返金します。控除の内訳をご案内し、返金の振込手数料は当方が負担します。有料の公開維持・更新の未提供分は別途精算します。合意した仕様との不一致や当方の事情で提供できない場合は、状況に応じて修正・返金等で対応します。法令上の権利は妨げません。';

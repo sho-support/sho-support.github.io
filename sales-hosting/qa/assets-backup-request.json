@@ -1,6 +1,5 @@
 {
-  "requested_on_jst": "2026-12-24",
-  "source": "bdf3aa172598608861b435fee574b10e077cee0e",
-  "production_cutover": false,
-  "send_messages": false
+  "source": "e88bce0e36e96e077c1427d18af13b43c7f6a124",
+  "verify_closed": true,
+  "production_cutover": false
 }
