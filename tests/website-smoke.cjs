@@ -119,6 +119,15 @@ async function checkLiveArchive(browser) {
     check((await page.title())!=='','Page title '+path);
     const visibleHidden=await page.locator('[hidden]').evaluateAll(els=>els.filter(el=>el.getClientRects().length>0).map(el=>el.id||el.tagName));
     check(visibleHidden.length===0,'Hidden content must stay hidden '+width+'px '+path+': '+visibleHidden.join(','));
+    if(path==='band-homepage.html'){
+      check(await page.locator('.hero a[href="#price"]').count()===1 && await page.locator('#price').count()===1,'Band pricing stays on page');
+      check(await page.locator('a[href*="plan=one#choose-plan"],a[href*="plan=full#choose-plan"]').count()===2,'Band quote links carry the plan');
+      check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Band page fits '+width);
+      if(process.env.QA_INLINE_SCREENSHOTS==='true'&&width===360){
+        const parts=(await page.screenshot({type:'jpeg',quality:78})).toString('base64').match(/.{1,4000}/g);
+        parts.forEach((data,i)=>console.log('SHO_UI_IMAGE band-mobile '+i+'/'+parts.length+' '+data));
+      }
+    }
     if(/^(website-support|website-order|website-templates|website-template-preview|website-demo-semi-(rock|premium|cyber)|website-create|website-faq)\.html/.test(path)){
      const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
      check(overflow<=3,'Horizontal overflow '+width+'px '+path+': '+overflow);
@@ -150,6 +159,10 @@ async function checkLiveArchive(browser) {
    check(await page.locator('.heading-jp').evaluateAll(els=>els.every(el=>parseFloat(getComputedStyle(el).fontSize)>=20)),'Readable Japanese section headings');
    const plans=page.locator('.plans-accordion details.plan-drop');
    check(await plans.count()===3,'Exactly three price plans');
+   if(process.env.QA_INLINE_SCREENSHOTS==='true' && width===360){
+     const parts=(await page.locator('#pricing').screenshot({type:'jpeg',quality:80})).toString('base64').match(/.{1,4000}/g);
+     parts.forEach((data,i)=>console.log('SHO_UI_IMAGE pricing-mobile '+i+'/'+parts.length+' '+data));
+   }
    const borders=await plans.evaluateAll(els=>els.map(el=>getComputedStyle(el).borderTopColor));
    check(borders.every(c=>c===borders[0]),'Price plan border colors equal on initial load');
    const updates=page.locator('.update-prices details.up');
