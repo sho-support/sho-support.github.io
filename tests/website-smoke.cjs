@@ -6,6 +6,7 @@ const screenshots=process.env.QA_SCREENSHOTS_DIR;
 if(screenshots)mkdirSync(screenshots,{recursive:true});
 const BASE='http://127.0.0.1:8765/';
 const paths=[
+ 'band-homepage.html',
  'website-support.html','website-create.html','website-faq.html','website-order.html',
  'website-order-confirm.html','website-templates.html','website-template-preview.html',
  'website-update-demo.html','website-legal.html','website-terms.html','website-privacy.html',
@@ -145,6 +146,8 @@ async function checkLiveArchive(browser) {
      parts.forEach((data,i)=>console.log('SHO_UI_IMAGE sales-home-'+width+' '+i+'/'+parts.length+' '+data));
    }
    check(await page.locator('.hero-note').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=15),'Adjustment terms are readable');
+   check(await page.locator('#pricing summary .plan-guide:visible').count()===3,'Compare all plans without expanding');
+   check(await page.locator('.heading-jp').evaluateAll(els=>els.every(el=>parseFloat(getComputedStyle(el).fontSize)>=20)),'Readable Japanese section headings');
    const plans=page.locator('.plans-accordion details.plan-drop');
    check(await plans.count()===3,'Exactly three price plans');
    const borders=await plans.evaluateAll(els=>els.map(el=>getComputedStyle(el).borderTopColor));

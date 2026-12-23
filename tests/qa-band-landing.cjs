@@ -73,8 +73,8 @@ const base='https://sho-support.github.io/band-homepage.html';
       rects:Object.fromEntries(selectors.slice(0,10).map(x=>[x,bounds(x)])),
       bad};
    });
-   assert.ok(report.headline?.includes('SNSだけでは伝わらない'),'headline visible in DOM at '+label);
-   assert.ok(report.headline?.includes('バンドの世界観'),'complete headline in DOM at '+label);
+   assert.ok(report.headline?.includes('次のライブも、演奏動画も。'),'headline visible in DOM at '+label);
+   assert.ok(report.headline?.includes('バンドの公式HP'),'complete headline in DOM at '+label);
    assert.equal(report.tilted,'none','actual example card is level at '+label);
    assert.ok(report.htmlWidth<=report.viewport+2,'page horizontally overflows at '+label+JSON.stringify(report));
    assert.deepEqual(report.bad,[],'text or blocks clip outside viewport at '+label+': '+JSON.stringify(report.bad));
