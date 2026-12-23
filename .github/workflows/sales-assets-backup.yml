@@ -3,6 +3,7 @@ on:
   push:
     branches: [architecture/sales-cloudflare]
     paths:
+      - 'sales-hosting/qa/assets-backup-request.json'
       - 'sales-hosting/private-assets-backup/**'
       - 'sales-hosting/backup-crypto-check/**'
       - 'sales-hosting/verify-backup-crypto.mjs'
