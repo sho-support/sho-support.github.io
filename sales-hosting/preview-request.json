@@ -1,0 +1,7 @@
+{
+  "source_commit": "ee00e673e929501a38c6613e997247f8ccecc609",
+  "requested_on_jst": "2026-12-24",
+  "target": "sho-web-support-preview",
+  "production_cutover": false,
+  "open_intake": false
+}
