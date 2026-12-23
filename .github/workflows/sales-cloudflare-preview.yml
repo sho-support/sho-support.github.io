@@ -59,7 +59,7 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      EXPECTED_SALES_PREVIEW_VERSION: 7082365f-473d-41a1-b62b-ed48a1da74f8
+      EXPECTED_SALES_PREVIEW_VERSION: 1b569591-863c-4838-b58c-d4096d35c9df
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

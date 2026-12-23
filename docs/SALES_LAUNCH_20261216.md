@@ -2,6 +2,8 @@
 
 2026年12月16日 ／ 未公開・受付停止中
 
+[12月24日更新・保全と実接続の確認](SALES_READINESS_20261224.md)
+
 [切替候補](../sales-hosting/release-candidate-20261216.json) ｜ [切替手順](SALES_CUTOVER_RUNBOOK_20261116.md) ｜ [画面・データベース試験](https://github.com/sho-support/sho-support.github.io/actions/runs/49611231756) ｜ [配信用ビルド](https://github.com/sho-support/sho-support.github.io/actions/runs/49611231800)
 
 [スマホ](qa/sales-home-360-20261216.jpg) ｜ [PC](qa/sales-home-1366-20261216.jpg) ｜ [制作元バナー](qa/credit-one-20261216.jpg)
