@@ -119,6 +119,7 @@ try{
  // source session/transaction read-only. Never change the postgres password.
  const response=await fetch(`https://api.supabase.com/v1/projects/${PROJECT}/cli/login-role`,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({read_only:false})});
+ proof.temporary_login_http_status=response.status;
  if(response.status!==201){await response.body?.cancel();throw fail('TEMPORARY_SOURCE_LOGIN_NOT_ISSUED');}
  proof.temporary_login_issued=true;proof.temporary_login_access='cli-postgres-with-read-only-source-sessions';
  const text=await response.text();if(text.length>16384)throw fail('INVALID_LOGIN_RESPONSE');
