@@ -148,7 +148,9 @@ async function checkShareImages(page, check, outputDir) {
   check(savedDraft.enable===false&&savedDraft.terms.cancellation===expectedCancellation,'Saving the draft keeps the reviewed cancellation text without activating sales');
   check(savedDraft.terms.data===expectedData,'Saving preserves the reviewed retention terms');
   await page.locator('#enablePolicy').click();check((await page.locator('#saveResult').innerText()).includes('3つの確認'),'Explicit attestations required beside the save button');
-  for(const [id,value]of Object.entries({legal_name:'画面試験事業者',address:'検証県検証市検証区1-2-3',phone:'000-1234-5678',contact:'qa@example.test',bank_message:'画面試験銀行・支店・普通1234567・試験名義',backup_reference:'画面試験のみの確認記録20261113'}))await page.locator('#'+id).fill(value);
+  await page.locator('#replaceBank').click();
+  for(const [idx,value] of ['画面試験銀行','試験支店','普通','1234567','シケン'].entries())await page.locator('#bankFields input').nth(idx).fill(value);
+  for(const [id,value]of Object.entries({legal_name:'画面試験事業者',address:'検証県検証市検証区1-2-3',phone:'000-1234-5678',contact:'qa@example.test',backup_reference:'画面試験のみの確認記録20261113'}))await page.locator('#'+id).fill(value);
   for(const id of ['confirm_terms','confirm_disclosure','confirm_backup'])await page.locator('#'+id).check();
   await page.locator('#phone').fill('000-1234-1234');
   check(await page.locator('#confirm_terms').isChecked()&&!(await page.locator('#confirm_disclosure').isChecked()),'Changing the phone requires a new identity check without clearing other attestations');
