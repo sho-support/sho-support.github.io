@@ -133,7 +133,7 @@ async function checkLiveArchive(browser) {
    for(const id of ['confirm_terms','confirm_disclosure','confirm_backup'])await settings.check('#'+id);
    await settings.click('#enablePolicy');
    await settings.waitForFunction(()=>window.sentBank?.includes('口座番号：0123456'),null,{timeout:5000});
-   check((await settings.evaluate(()=>window.sentBank)).split('\\n').length===5,'Five bank fields');
+   check((await settings.evaluate(()=>window.sentBank)).split('\n').length===5,'Five bank fields');
    await settings.close();
    for(const path of paths){
     errors.length=0;
