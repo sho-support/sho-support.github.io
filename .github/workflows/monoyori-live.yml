@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: ca2622d48a01c087dd383d7f573d20f54714e53c
+          ref: c52b3ced4ef319d5de58c4609e9181b2704a7727
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -222,6 +222,10 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_yokumoku_20261214.js
+      - name: Verify UCC coffee guide in ten rendering passes before publication
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
+        run: node portal-tools/test_ucc_20261225.js
       - name: Verify story offer expiry and purchase recovery before publication
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
@@ -334,6 +338,10 @@ jobs:
             fs.writeFileSync('review-proof/live-checks.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));
           }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
           JS
+      - name: Verify public UCC coffee guide and calculator
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
+        run: node portal-tools/test_ucc_20261225.js --public
       - name: Inspect rendered photos, ratings and mobile overflow
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
