@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:#080808;color:#f1ece5;font:16px/1.8 system-ui,sans-serif}.setup{width:min(calc(100% - 24px),850px);margin:auto;padding:20px 0 48px}nav{display:flex;gap:14px;flex-wrap:wrap}a{color:#edbf76}h1{font-size:clamp(1.5rem,5vw,2rem)}.card{margin:18px 0;padding:20px;border:1px solid #544630;border-radius:14px;background:#12110e}.card h2{font-size:1.1rem;margin:0 0 12px}label{display:block;margin:14px 0}input,textarea{display:block;width:100%;margin-top:6px;border:1px solid #776340;background:#080808;color:#fff;border-radius:8px;padding:12px;font:16px/1.6 system-ui;min-width:0}textarea{min-height:110px}.tick{display:flex;gap:10px;align-items:flex-start}.tick input{width:20px;flex:0 0 20px;margin-top:6px}.actions{display:flex;flex-wrap:wrap;gap:10px}button{padding:13px 18px;border:1px solid #a87d3e;border-radius:9px;background:#e5b365;color:#17120a;font:700 16px system-ui;cursor:pointer}button.secondary{background:#18140e;color:#f3d7a7}button:disabled{opacity:.45;cursor:wait}.note{font-size:.85rem;color:#c9bba4}.status{padding:12px;border:1px solid #715735;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}.status.error{border-color:#d7876b;color:#ffd5c3}details{border-top:1px solid #51422c;margin-top:15px;padding-top:10px}summary{cursor:pointer;font-weight:700}@media(max-width:430px){.card{padding:16px}.actions button{width:100%}}
 .tick{padding:10px 12px;margin:8px 0;border:1px solid #51422c;border-radius:8px;cursor:pointer}
 .tick strong{display:block}.tick span{line-height:1.55}.tick:focus-within{outline:2px solid #edbf76;outline-offset:2px}
-</style><script src="../website-hosting-offer.js"></script></head><body><main class="setup"><nav><a href="orders.html">← 注文管理</a><a href="index.html">運営管理</a><a href="readiness.html">接続・受入テスト</a></nav><h1>販売準備設定</h1>
+</style><script src="../website-hosting-offer.js"></script></head><body><main class="setup"><nav><a href="orders.html">← 注文管理</a><a href="index.html">運営管理</a><a href="readiness.html">接続・受入テスト</a></nav><h1>販売準備設定</h1><nav><a href="#bank">振込先</a><a href="#terms">契約条件</a><a href="#confirmSales">保存前の確認</a></nav>
 <p>事業者情報と振込先は、管理者だけが閲覧・保存できます。事業者情報はお客様への正式見積りにも記載します。</p>
 <p id="status" class="status" role="status">ログイン状態を確認しています。</p>
 <form id="salesForm" hidden>
@@ -14,10 +14,21 @@
 <label>連絡が取れる電話番号<input id="phone" type="tel" maxlength="40" autocomplete="tel"></label>
 <label>問い合わせ先<input id="contact" maxlength="180" placeholder="連絡先メールアドレスまたは公式LINEの連絡先"></label>
 <p class="note">公開ページからの開示請求には、契約判断前に遅滞なく情報を提供する運用が必要です。正式見積りには上記情報を含めます。</p></section>
-<section class="card"><h2>振込先</h2><p id="bankMode" class="note"></p><label>銀行・支店・口座種別・口座番号・名義<textarea id="bank_message" rows="6" placeholder="銀行名&#10;支店名&#10;普通または当座&#10;口座番号&#10;口座名義（カナ）" maxlength="800" autocomplete="off"></textarea></label><button id="replaceBank" class="secondary" type="button" hidden>本番の振込先に差し替える</button><p class="note">銀行名、支店名、口座種別、口座番号、名義を1行ずつ入力してください。差し替えて保存した内容は、これから作る正式見積りに反映します。送信済みの見積りは勝手に書き換えません。</p></section>
+<section class="card" id="bank"><h2>振込先</h2><p id="bankMode" role="status" style="color:#f4cf91"></p>
+<details id="savedBank"><summary>保存した振込先を確認する</summary><pre id="bankPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre></details>
+<input type="hidden" id="bank_message">
+<div class="actions" style="margin-top:16px"><button id="replaceBank" class="secondary" type="button">振込先を変更する</button></div>
+<div id="bankFields" hidden>
+<label>銀行名<input autocomplete="off" maxlength="80"></label>
+<label>支店名<input autocomplete="off" maxlength="80"></label>
+<label>口座種別<input autocomplete="off" placeholder="普通・当座など" maxlength="20"></label>
+<label>口座番号（半角数字）<input autocomplete="off" inputmode="numeric" maxlength="8" placeholder="先頭の0も入力"></label>
+<label>口座名義（カナ）<input autocomplete="off" maxlength="120"></label>
+<button type="button" class="secondary" id="cancelBank">変更を取り消す</button>　<a href="#confirmSales">保存前の確認へ ↓</a></div>
+<p class="note">保存後に作る正式見積りに反映されます。送信済みの見積りは変わりません。</p></section>
 <section class="card"><h2>契約条件の原案</h2><p>料金・制作開始・修正・解約・引き渡しなど、お客様との約束です。標準案を入れてあります。一から文章を書く必要はありません。</p><p class="note">初年度の公開維持費は制作料金込み、2年目から年6,000円。公開後30日の範囲内調整、自動更新・自動課金なし。下の項目を開いて確認・修正できます。仮受付は無料です。正式見積りに制作範囲・納品期限・総額を記載し、着金後に受領・承諾通知書を交付します。バックアップ等の未実施事項を実施済みとして承認しないでください。</p><div id="terms"></div></section>
 <section class="card"><h2>バックアップの実施確認</h2><p class="note">2026年12月24日、注文などのデータ64テーブルと素材9件を別の環境に復元し、元の内容と照合しました。暗号化した控えは別に保存済みです。公開用R2の顧客ファイルは0件でした。</p><label>別保管と復元試験の記録<input id="backup_reference" maxlength="240" placeholder="記録名と実施日"></label><p class="note">確認欄は、この復元試験の結果を承認するときに使います。</p></section>
-<section class="card"><h2>保存前の確認</h2>
+<section class="card"><h2 id="confirmSales">保存前の確認</h2>
 <label class="tick"><input id="confirm_terms" type="checkbox"><span><strong>販売条件</strong>振込前に制作範囲・総額・納品期限を提示し、入金後に通知書を交付します。表示されたキャンセル・返金・更新の条件で運用します。</span></label>
 <label class="tick"><input id="confirm_disclosure" type="checkbox"><span><strong>事業者情報と振込先</strong>入力した情報を確認しました。開示の請求があれば、その方が申込みを決める前に案内します。</span></label>
 <label class="tick"><input id="confirm_backup" type="checkbox"><span><strong>バックアップ</strong>上に表示された別保管・復元の確認記録を採用します。</span></label>
@@ -66,11 +77,7 @@ async function load(){
  saveDraft.textContent=approved?'見積りを停止して下書きに戻す':'下書き保存';
  for(const id of checks)document.getElementById(id).checked=false;
  for(const k of fields)document.getElementById(k).value=d.seller?.[k]||'';
- document.getElementById('bank_message').value=d.bank_message||'';
- bankIsTest=d.bank_is_test===true;
- document.getElementById('bank_message').readOnly=bankIsTest;
- document.getElementById('replaceBank').hidden=!bankIsTest;
- document.getElementById('bankMode').textContent=bankIsTest?'テスト用の振込先です。本番の振込案内には使えません。テスト銀行・0000000のまま下書き保存できます。':'本番の振込先です。銀行・支店・種別・番号・名義をまとめて入力してください。';
+ savedMessage=d.bank_message||'';savedTest=d.bank_is_test===true;showBank();
  document.getElementById('backup_reference').value=d.backup?.reference||verifiedBackupReference;
  const savedTerms=d.policy?.terms;
  const savedCancellation=savedTerms?.cancellation;
@@ -91,7 +98,7 @@ async function load(){
   terms.append(detail);
  }
  const ready=await api('admin_commercial_policy_status');
- note(ready.ready?'販売条件は確認済みです。最終試験の結果も確認してから実際の受注を開始してください。':ready.reason||'販売準備が未完了です。下書き保存して不足を揃えてください。');
+ note(approved&&!ready.ready?'販売条件は保存済みです。'+(ready.reason||'受付準備中です。'):ready.ready?'販売条件は確認済みです。最終試験の結果も確認してから実際の受注を開始してください。':ready.reason||'販売準備が未完了です。下書き保存して不足を揃えてください。');
  form.hidden=false;
 }
 async function save(enable){
@@ -103,7 +110,7 @@ async function save(enable){
  try{
   const payload={enable,bank_is_test:bankIsTest,
    seller:Object.fromEntries(fields.map(k=>[k,document.getElementById(k).value])),
-   bank_message:document.getElementById('bank_message').value,
+   bank_message:readBank(),
    backup_reference:document.getElementById('backup_reference').value,
    terms:Object.fromEntries(Object.keys(labels).map(k=>[k,document.getElementById('term_'+k).value])),
    ...Object.fromEntries(checks.map(k=>[k,document.getElementById(k).checked]))};
@@ -124,11 +131,31 @@ async function save(enable){
 function resetCheck(id){document.getElementById(id).checked=false;}
 form.addEventListener('input',event=>{
  const id=event.target.id;
- if(fields.includes(id)||id==='bank_message')resetCheck('confirm_disclosure');
+ if(fields.includes(id)||id==='bank_message'||inputs.includes(event.target))resetCheck('confirm_disclosure');
  else if(id==='backup_reference')resetCheck('confirm_backup');
  else if(id.startsWith('term_'))resetCheck('confirm_terms');
 });
-document.getElementById('replaceBank').onclick=()=>{bankIsTest=false;resetCheck('confirm_disclosure');const input=document.getElementById('bank_message');input.readOnly=false;input.value='';input.focus();document.getElementById('replaceBank').hidden=true;document.getElementById('bankMode').textContent='銀行・支店・口座種別・番号・名義を入力してください。';};
+const el=id=>document.getElementById(id),inputs=[...el('bankFields').querySelectorAll('input')];
+let savedMessage='',savedTest=false;
+function showBank(){
+ bankIsTest=savedTest;el('bank_message').value=savedMessage;
+ inputs.forEach(i=>i.value='');el('bankFields').hidden=true;el('replaceBank').hidden=false;
+ el('savedBank').open=false;el('savedBank').hidden=!savedMessage||savedTest;
+ el('bankPreview').textContent=savedTest?'':savedMessage;
+ el('replaceBank').textContent=savedTest?'本番の振込先に差し替える':savedMessage?'振込先を変更する':'振込先を登録する';
+ el('bankMode').textContent=savedTest?'テスト口座です。本番の振込先を登録してください。':!savedMessage?'未登録':approved?'振込先は保存済みです。販売条件も確認済みです。':'振込先は下書き保存済みです。販売条件を確認してください。';
+}
+el('cancelBank').onclick=()=>{showBank();resetCheck('confirm_disclosure')};
+el('replaceBank').onclick=()=>{
+ bankIsTest=false;resetCheck('confirm_disclosure');el('bankFields').hidden=false;el('replaceBank').hidden=true;
+ el('bankMode').textContent='変更中・未保存。5項目を入力して、下の保存前の確認へ進んでください。';inputs[0].focus();
+};
+function readBank(){
+ if(el('bankFields').hidden)return savedMessage;
+ const values=inputs.map(i=>i.value.trim());values[3]=values[3].normalize('NFKC');
+ for(let i=0;i<5;i++)if(!values[i]||(i===3&&!/^[0-9]{1,8}$/.test(values[i]))){inputs[i].focus();throw Error(i===3?'口座番号は数字で入力してください。':'振込先の5項目を入力してください。')}
+ return values.map((v,i)=>['銀行名','支店名','口座種別','口座番号','口座名義'][i]+'：'+v).join('\n');
+}
 form.onsubmit=e=>{e.preventDefault();save(true);};saveDraft.onclick=()=>save(false);
 (async()=>{try{if(!await requireWebsiteSession()){note('管理者としてログインしてください。',true);return;}await load();}catch(e){note(e.message||'管理者としてログインしてください。',true);}})();
 </script></body></html>

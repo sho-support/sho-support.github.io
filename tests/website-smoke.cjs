@@ -112,6 +112,29 @@ async function checkLiveArchive(browser) {
    const page=await context.newPage();
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
+   const settings=await context.newPage();
+   await settings.route('**/website-client.js',r=>r.fulfill({contentType:'application/javascript',body:`
+    export const requireWebsiteSession=async()=>true;
+    export const websiteSupabase={functions:{invoke:async(_, {body})=>{
+     if(body.action==='admin_save_sales_settings')window.sentBank=body.bank_message;
+     return {data:{bank_message:window.sentBank||'mock-account-original',policy:{enabled:true},ready:false,reason:'closed'}};
+    }}};
+   `}));
+   await settings.goto(BASE+'admin/sales-settings.html');
+   await settings.locator('#replaceBank').waitFor({timeout:5000});
+   check(!(await settings.locator('#bankPreview').isVisible()),'Saved account concealed');
+   await settings.click('#replaceBank');
+   check(await settings.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Account edit fits '+width);
+   await settings.click('#cancelBank');
+   check((await settings.textContent('#bankPreview'))==='mock-account-original','Cancel preserves account');
+   await settings.click('#replaceBank');
+   const bankInputs=settings.locator('#bankFields input');
+   for(const [idx,value] of ['架空銀行','架空支店','普通','0123456','カクウ'].entries())await bankInputs.nth(idx).fill(value);
+   for(const id of ['confirm_terms','confirm_disclosure','confirm_backup'])await settings.check('#'+id);
+   await settings.click('#enablePolicy');
+   await settings.waitForFunction(()=>window.sentBank?.includes('口座番号：0123456'),null,{timeout:5000});
+   check((await settings.evaluate(()=>window.sentBank)).split('\\n').length===5,'Five bank fields');
+   await settings.close();
    for(const path of paths){
     errors.length=0;
     const response=await page.goto(BASE+path,{waitUntil:'domcontentloaded',timeout:25000});
@@ -157,6 +180,7 @@ async function checkLiveArchive(browser) {
    check(await page.locator('.hero-note').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=15),'Adjustment terms are readable');
    check(await page.locator('#pricing summary .plan-guide:visible').count()===3,'Compare all plans without expanding');
    check(await page.locator('.heading-jp').evaluateAll(els=>els.every(el=>parseFloat(getComputedStyle(el).fontSize)>=20)),'Readable Japanese section headings');
+   check(await page.locator('#pricing .wish:visible').count()===3,'Three routes by customer need');
    const plans=page.locator('.plans-accordion details.plan-drop');
    check(await plans.count()===3,'Exactly three price plans');
    if(process.env.QA_INLINE_SCREENSHOTS==='true' && width===360){
