@@ -1,0 +1,61 @@
+{
+  "date_jst": "2026-12-24",
+  "source": "b58d20046cb19f114c91ac358cc1a0c39b762873",
+  "candidate": "release-candidate-20261216.json",
+  "settings": {
+    "WEBSITE_CUSTOMER_HOSTING": "cloudflare-r2",
+    "CUSTOMER_BASE_DOMAIN": "sho-websites.com",
+    "CUSTOMER_HOSTING_DOMAIN_READY": "sho-websites.com",
+    "WEBSITE_ORDER_INTAKE_OPEN": "false"
+  },
+  "functions": [
+    {
+      "slug": "website-api",
+      "version": 57,
+      "verify_jwt": true,
+      "ezbr_sha256": "f630c5d7eb307547c7cf27c4c8faadaf987532b965b8b57df439d6de32529afb"
+    },
+    {
+      "slug": "website-worker",
+      "version": 51,
+      "verify_jwt": true,
+      "ezbr_sha256": "ca45cf686ba92ed2434175ba74b46d71aec30f13c1aef4057308e30d997f82fc"
+    },
+    {
+      "slug": "website-order-api",
+      "version": 22,
+      "verify_jwt": false,
+      "ezbr_sha256": "c28c3aae10f8a7c18eb8a63ed6697d50ee515bd7fb7b521348736dc6e8a4361f"
+    },
+    {
+      "slug": "website-customer-access",
+      "version": 60,
+      "verify_jwt": false,
+      "ezbr_sha256": "89c695e4b8d8d45e2e6a6fa18bf43a7ad8e83156266f08e34f0f41d1da940579"
+    },
+    {
+      "slug": "website-preview",
+      "version": 19,
+      "verify_jwt": false,
+      "ezbr_sha256": "583bfa4a68321da639b66577c7c3b7eb440b0a93a6352679f6ffb8d4d347b3c1"
+    },
+    {
+      "slug": "website-sales-setup",
+      "version": 10,
+      "verify_jwt": false,
+      "ezbr_sha256": "fa273be74c2bf811dd60eb005714bf71e3eafd10db819ed20eb279213c6e6f96"
+    },
+    {
+      "slug": "website-line-webhook",
+      "version": 26,
+      "verify_jwt": false,
+      "ezbr_sha256": "07d5a41882e8949143aa15bd1204c16a7d926f79d1e1bd4fc1a4ca1c5b9c763d"
+    }
+  ],
+  "migrations": [
+    "supabase/migrations/20261112053755_website_cloudflare_publication_protocol.sql",
+    "supabase/migrations/20261112123022_website_resource_guardrails.sql",
+    "supabase/migrations/20261112170006_website_commercial_quote_protocol.sql"
+  ],
+  "backup_run": "51474474842"
+}

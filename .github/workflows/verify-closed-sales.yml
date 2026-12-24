@@ -1,0 +1,18 @@
+name: Verify closed sales release
+on:
+  push:
+    branches: [architecture/sales-cloudflare]
+    paths: ['sales-hosting/closed-production-20261224.json']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: ${{ contains(github.event.head_commit.message, '[verify-closed-sales]') && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node sales-hosting/verify-closed-production.mjs
