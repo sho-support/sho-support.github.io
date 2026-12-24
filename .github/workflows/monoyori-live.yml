@@ -32,6 +32,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install isolated rendering tools
+        run: |
+          npm install --prefix /tmp/monoyori-qa --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          /tmp/monoyori-qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Build only the three portals
         env:
           URL: https://sho-monoyori-review.zodiac-suu.workers.dev
@@ -40,7 +44,7 @@ jobs:
         run: |
           feed_ref=$(git ls-remote https://github.com/sho-support/ai-trend-blog.git refs/heads/main | cut -f1)
           [[ "$feed_ref" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          curl --fail --silent --show-error --max-time 40 "https://raw.githubusercontent.com/sho-support/ai-trend-blog/$feed_ref/portal-assets/rakuten-feed.json" -o /tmp/monoyori-current-feed.json
+          curl --fail --silent --show-error --max-time 40 --retry 3 --retry-delay 2 --retry-max-time 60 "https://raw.githubusercontent.com/sho-support/ai-trend-blog/$feed_ref/portal-assets/rakuten-feed.json" -o /tmp/monoyori-current-feed.json
           python - <<'PY'
           import sys,json
           from pathlib import Path
@@ -63,10 +67,6 @@ jobs:
           python portal-tools/prepare_live.py
           python portal-tools/test_live_promotion.py
           python portal-tools/test_ratings.py
-      - name: Install isolated rendering tools
-        run: |
-          npm install --prefix /tmp/monoyori-qa --no-save --package-lock=false --ignore-scripts playwright@1.56.1
-          /tmp/monoyori-qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Check every category text block before deployment
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
