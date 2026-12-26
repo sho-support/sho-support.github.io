@@ -9,7 +9,7 @@ test('nine prospective sales pages disclose annual hosting separately without Ja
   assert.ok(html.includes('data-hosting-offer="'+HOSTING_OFFER.version+'"'),name);
   assert.ok(html.includes('6,000円／年（税込・年払い）'),name);
   assert.ok(html.includes('自動更新・自動課金はありません'),name);
-  assert.ok(html.includes('満了後90日以内のお申込み'),name);
+  assert.ok(html.includes('公開終了から90日以内に公式LINEでお申し込みください'),name);
   assert.ok(html.includes(restorationPrice()),name);
  }
 });
