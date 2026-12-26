@@ -1,5 +1,5 @@
 {
-  "source_commit": "918fb3cfcbc7f68e93deb45349807ad2d5bd654b",
+  "source_commit": "6c6764e1074a1d555eaa59f9299803434b1d8a0c",
   "requested_on_jst": "2026-12-26",
   "target": "sho-web-support-preview",
   "production_cutover": false,
