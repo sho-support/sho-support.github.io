@@ -1,0 +1,177 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>バンドの予定</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:640px;background:#edf8fb;color:#173745;padding:18px;font:16px/1.6 system-ui}header{display:flex;align-items:center;justify-content:space-between}h1{font-size:24px}h2{font-size:18px;margin:0}article,details{background:white;padding:16px;margin:12px 0;border-radius:14px;overflow-wrap:anywhere}article:first-child{border-top:5px solid #007080}summary{cursor:pointer;font-weight:bold;min-height:44px;line-height:44px}button,input,select,textarea{min-width:0;max-width:100%;font:inherit;min-height:44px;border:1px solid #96c4cd;border-radius:8px;padding:8px;background:white;color:#00576b}button{cursor:pointer}input,select,textarea,form button{width:100%}form button{background:#00697b;color:white}label{display:block;margin:10px 0}article p{white-space:pre-wrap}small{color:#41606b}
+
+[hidden]{display:none!important}
+body{padding:12px}button{touch-action:manipulation}
+.month{display:flex;justify-content:space-between;align-items:center;margin:14px 0}
+#calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;font-size:14px}
+#calendar button{padding:3px 0;min-height:56px;font-size:16px;line-height:1.3;border-color:#d2e4e9;color:#153a49}
+#calendar [aria-current]{border:2px solid #00758b}
+#calendar [aria-pressed=true]{background:#00576b;color:white}
+#calendar span{display:block;border-radius:4px;background:#d2f4ed;color:#074c47;font:700 11px/1.65 system-ui}
+#calendar .gig{background:#ffe6cb;color:#733805}
+#editor,#list,#chosen{scroll-margin-top:10px}
+#chosen{margin-top:16px}
+#event fieldset{border:0;padding:0;display:flex;gap:10px}
+fieldset label{display:flex;align-items:center;gap:6px;padding:6px 12px;background:#eff8fc;border-radius:8px;min-height:44px;margin:0}
+input[type=radio]{width:20px;min-height:20px}
+#songs label{display:flex;align-items:center;gap:8px}
+#songs input{flex:1;border-radius:3px}
+#event #extra{background:white;color:#00576b}
+#entry{background:white;padding:14px;margin:10px 0;border-radius:14px}
+#entry details{padding:0}
+#new{width:100%;background:#00697b;color:white;margin:10px 0}
+#status{color:#365360;font-size:14px}
+</style>
+<header><h1>バンドの予定</h1><button id="logout">リセット</button></header>
+<p id="status" role="status">カレンダーを準備中…</p>
+<main hidden>
+<small><b>お試し版 ・ 日本時間</b><br>予定は共有されません。再読み込みで元に戻ります。</small>
+<div class="month"><button id="prev">前月</button><h2 id="month" aria-live="polite"></h2><button id="next">翌月</button></div>
+<div id="calendar"></div>
+<h2 id="chosen"></h2>
+<div id="list"></div>
+<section id="editor" hidden>
+<button id="new">＋ 予定を追加</button>
+<div id="entry" hidden>
+<form id="event">
+<fieldset><legend>予定の種類</legend><label><input type="radio" name="kind" value="ライブ" required>ライブ</label><label><input type="radio" name="kind" value="練習">練習</label></fieldset>
+<div id="fields" hidden>
+<label>日付<input required type="date" id="day"></label>
+<div id="live"><label>ライブ会場<input id="venue" maxlength="80" required></label></div>
+<div id="practice"><label>スタジオ<select id="studio" required></select></label>
+<label>部屋名<input id="room" maxlength="80" placeholder="例　Bスタジオ"></label></div>
+<label>開始時間<input required type="time" id="time"></label>
+<label>備考（任意）<textarea rows="3" id="notes" maxlength="1000"></textarea></label>
+<details id="set"><summary>セットリスト（任意）</summary><div id="songs"></div><button type="button" id="extra">＋ 曲を追加</button></details>
+<button>保存する</button></div></form>
+<button id="reset">キャンセル</button></div>
+<details id="rooms"><summary>いつものスタジオを追加</summary><form id="add"><label>スタジオ名<input id="name" required maxlength="80"></label><button>登録する</button></form></details></section></main>
+<script type="module">
+
+const $=s=>document.querySelector(s),site_id='demo';
+const stamp=t=>new Date(Date.parse(t)+32400000).toISOString();
+const today=stamp(new Date().toISOString()).slice(0,10);
+let selected=today,events=[],edit=null,writer=false,user,seq=0,busy=false;
+function clear(){seq++;$('main').hidden=true;events=[];for(const id of ['list','calendar','studio','songs'])$('#'+id).replaceChildren();$('#event').reset();$('#add').reset()}
+function failed(){clear();$('#status').textContent='予定を表示できません。参加登録と通信状態を確認して再読み込みしてください。'}
+$('#logout').onclick=()=>location.reload();
+const rooms=[{name:'スタジオ青葉'},{name:'スタジオ中央'}];
+let serial=2;
+const sampleDay=today.slice(0,8)+(today.endsWith('15')?'20':'15');
+let dataset=[
+ {id:1,kind:'練習',place:rooms[0].name,room:'B室',starts_at:today+'T19:00:00+09:00',notes:'新曲のイントロと最後の合わせ',songs:[]},
+ {id:2,kind:'ライブ',place:'ライブハウス（例）',starts_at:sampleDay+'T18:30:00+09:00',notes:'16時に楽屋集合',songs:['オープニング','新曲','アンコール']}
+];
+function add(parent,tag,value){const node=document.createElement(tag);node.textContent=value;parent.append(node);return node}
+function song(title=''){
+ const i=$('#songs').children.length+1;
+ const label=add($('#songs'),'label',String(i).padStart(2,'0'));
+ const input=add(label,'input','');input.value=title;input.placeholder='曲名';input.maxLength=120;
+ return input
+}
+$('#extra').onclick=()=>song().focus();
+function mode(){
+ const live=$('#event').elements.kind.value==='ライブ';
+ $('#fields').hidden=false;$('#practice').hidden=$('#studio').disabled=live;
+ $('#live').hidden=$('#venue').disabled=$('#set').hidden=!live;
+ $('#notes').placeholder=live?'集合時間や持ち物など':'練習する曲や確認事項など';
+ if(!live&&!$('#studio').options[0]?.value)$('#rooms').open=true
+}
+document.querySelectorAll('[name=kind]').forEach(r=>r.onchange=mode);
+function close(){edit=null;$('#entry').hidden=true;$('#new').hidden=false;$('#event').reset();$('#fields').hidden=true;$('#set').open=false}
+$('#reset').onclick=close;
+function openForm(e){
+ close();edit=e?.id||null;$('#entry').hidden=false;$('#new').hidden=true;
+ $('#day').value=selected;$('#songs').replaceChildren();
+ for(let i=0;i<Math.max(3,e?.songs?.length||0);i++)song(e?.songs?.[i]||'');
+ if(e){
+  $('#event').elements.kind.value=e.kind;mode();$('#time').value=stamp(e.starts_at).slice(11,16);
+  $(e.kind==='練習'?'#studio':'#venue').value=e.place;$('#room').value=e.room||'';$('#notes').value=e.notes;
+  $('#set').open=!!e.songs?.length
+ }
+ $('#entry').scrollIntoView({block:'nearest'})
+}
+$('#new').onclick=()=>openForm();
+function render(){
+ const [y,m,d]=selected.split('-').map(Number),cal=$('#calendar');
+ $('#month').textContent=y+'年'+m+'月';cal.replaceChildren();
+ for(const s of '日月火水木金土')add(cal,'b',s);
+ for(let i=0;i<new Date(y,m-1,1).getDay();i++)add(cal,'div','');
+ for(let i=1;i<=new Date(y,m,0).getDate();i++){
+  const date=selected.slice(0,8)+String(i).padStart(2,'0');
+  const btn=add(cal,'button',i);btn.dataset.day=date;
+  btn.setAttribute('aria-pressed',date===selected);if(date===today)btn.setAttribute('aria-current','date');
+  const rows=events.filter(e=>stamp(e.starts_at).startsWith(date));
+  for(const k of ['ライブ','練習'])if(rows.some(e=>e.kind===k))add(btn,'span',k).className=k==='ライブ'?'gig':'';
+  btn.onclick=()=>{
+   if(!leave())return;selected=date;close();render();
+   if(writer)openForm();
+   $('#chosen').scrollIntoView({block:'start'})
+  }
+ }
+ $('#chosen').textContent=m+'月'+d+'日（'+'日月火水木金土'[new Date(y,m-1,d).getDay()]+'）';
+ const list=$('#list');list.replaceChildren();
+ for(const e of events.filter(e=>stamp(e.starts_at).startsWith(selected))){
+  const card=add(list,'article','');
+  add(card,'b',stamp(e.starts_at).slice(11,16)+'　'+e.kind);
+  add(card,'h2',[e.place,e.room].filter(Boolean).join(' ・ '));
+  if(e.notes)add(card,'p',e.notes);
+  if(e.songs?.length){
+   const section=add(card,'details','');add(section,'summary','セットリスト（'+e.songs.length+'曲）');
+   const ol=add(section,'ol','');e.songs.forEach(title=>add(ol,'li',title))
+  }
+  if(manager||(writer&&e.author===user)){
+   add(card,'button','変更').onclick=()=>{if(leave())openForm(e)};
+   add(card,'button','削除').onclick=()=>{if(leave()&&confirm(selected+' '+e.place+' の予定を削除しますか？'))save({remove:e.id},selected)}
+  }
+ }
+ if(!list.children.length)add(list,'p','この日の予定はありません。')
+}
+let manager=false;
+function leave(){return !busy&&($('#entry').hidden||$('#fields').hidden||confirm('入力中の内容を破棄しますか？'))}
+function changeMonth(delta){
+ if(!leave())return;
+ const [y,m]=selected.split('-').map(Number);
+ const day=new Date(Date.UTC(y,m-1+delta,1)).toISOString().slice(0,10);
+ load(day).catch(failed)
+}
+$('#prev').onclick=()=>changeMonth(-1);$('#next').onclick=()=>changeMonth(1);
+async function load(date){
+ const tick=++seq;
+ const [y,m]=date.split('-').map(Number);
+ const start=date.slice(0,8)+'01T00:00:00+09:00',end=new Date(Date.UTC(y,m,1)-32400000).toISOString();
+ const roster={can_edit:true},rows=dataset.slice().sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
+ manager=roster.can_edit;writer=manager||roster.can_post;$('#editor').hidden=!writer;
+ $('#studio').replaceChildren(...rooms.map(r=>new Option(r.name,r.name)));
+ if(!rooms.length)$('#studio').append(new Option('下からスタジオを追加',''));
+ selected=date;events=rows;close();render();$('main').hidden=false;
+ $('#status').textContent=writer?'日付を選んで予定を登録・確認できます。':'日付を選ぶと予定を確認できます。'
+}
+async function save(q,date){
+ if(q.remove)dataset=dataset.filter(e=>e.id!==q.remove);
+ else if(edit)dataset=dataset.map(e=>e.id===edit?{...q,id:edit}:e);
+ else dataset.push({...q,id:++serial});
+ await load(date)
+}
+$('#add').onsubmit=async e=>{
+ e.preventDefault();if(busy)return;const name=$('#name').value.trim();if(!name)return;
+ busy=true;
+ try{
+  if(rooms.some(r=>r.name===name))throw Error();rooms.push({name});
+  if(!$('#studio').options[0]?.value)$('#studio').replaceChildren();
+  $('#studio').append(new Option(name,name));$('#studio').value=name;$('#name').value='';$('#rooms').open=false
+ }catch{alert('スタジオ名が重複していないか確認してください。')}finally{busy=false}
+};
+$('#event').onsubmit=e=>{
+ e.preventDefault();
+ const kind=e.target.elements.kind.value,live=kind==='ライブ',place=$(live?'#venue':'#studio').value.trim();
+ if(!place)return alert('場所を入力してください。');
+ const day=$('#day').value;
+ const row={kind,place,starts_at:day+'T'+$('#time').value+':00+09:00',notes:$('#notes').value.trim(),
+ room:live?'':$('#room').value.trim(),songs:live?[...document.querySelectorAll('#songs input')].map(i=>i.value.trim()).filter(Boolean):[]};
+ save(row,day)
+};
+await load(today);
+</script></html>
