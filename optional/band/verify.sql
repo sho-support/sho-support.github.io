@@ -18,12 +18,12 @@ do $$ begin
  begin update band_roster set can_edit=true; raise exception 'role escalation'; exception when insufficient_privilege then null; end;
 end $$;
 insert into band_events(site_id,starts_at,kind,place,songs) values ('a',now(),'ライブ','hall',array['A','B','C','D']);
-do $ begin
+do $self$ begin
  update band_events set notes='edited' where kind='ライブ'; assert found;
  assert (select cardinality(songs) from band_events where kind='ライブ')=4;
  begin insert into band_events(site_id,starts_at,kind,place) values ('b',now(),'練習','other');raise exception 'cross-site write';exception when insufficient_privilege then null;end;
  delete from band_events where kind='ライブ'; assert found;
-end $;
+end $self$;
 reset role;
 delete from band_roster;
 set role authenticated;
