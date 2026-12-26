@@ -24,7 +24,7 @@ footer{padding:25px 0;color:#666;font-size:.65rem;border-top:1px solid var(--lin
 @media(max-width:480px){.wrap{width:min(calc(100% - 24px),860px)}.hero{padding-top:28px}.top-actions{grid-template-columns:1fr}.section{padding:25px 0}.template-grid{gap:8px}.swatch{min-height:85px;padding:10px}.sum-row{grid-template-columns:92px 1fr}}
 @media(max-width:360px){.head{gap:7px}.brand{font-size:.72rem;letter-spacing:.025em;white-space:nowrap}.back{font-size:.65rem;white-space:nowrap}}
 .brand[href]{color:inherit;text-decoration:none;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}.brand[href]:hover{opacity:.82}.brand[href]:focus-visible{outline:2px solid #e0b66b;outline-offset:3px;border-radius:3px}.sum-row[hidden]{display:none}</style>
-<style>.promo .promo-price,.promo .promo-detail,.promo summary,.flow .step span{font-size:15px;line-height:1.75}.promo .promo-label{font-size:12px}.promo .promo-main strong{font-size:15px}.promo .promo-benefit{font-size:clamp(16px,4.5vw,20px);letter-spacing:0}.flow summary,.promo summary{min-height:44px}</style></head>
+<style>.promo .promo-price,.promo .promo-detail,.promo summary,.flow .step span{font-size:15px;line-height:1.75}.promo .promo-label{font-size:12px}.promo .promo-main strong{font-size:15px}.promo .promo-benefit{font-size:clamp(16px,4.5vw,20px);letter-spacing:0}.flow summary,.promo summary{min-height:44px}</style><style>.plan-list .plan[hidden]{display:none!important}</style></head>
 <body>
 <header><div class="wrap head"><a class="brand" href="website-support.html" aria-label="SHO WEB SUPPORTのホームページへ戻る">SHO WEB SUPPORT / ORDER</a><a class="back" href="website-support.html">← サービスページ</a></div></header>
 <main class="wrap">
@@ -59,7 +59,7 @@ footer{padding:25px 0;color:#666;font-size:.65rem;border-top:1px solid var(--lin
 <details><summary>更新・復元の条件を見る</summary>
 <p>初年度は公開から12か月。満了30日前までにご案内します。継続のお申込みと入金で12か月更新します。月払いではありません。</p>
 <p>公開環境・HTTPS・公開版の保管・障害時の復旧を含みます。内容更新・大幅な変更・お客様名義のドメイン費用は別料金です。</p>
-<p><strong>満了後の標準復元</strong><br>満了後90日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。公開維持費 6,000円（12か月）＋復元作業料 3,000円＝合計 9,000円（税込）。再公開日から12か月分です。<a href="website-terms.html#hosting-restoration">標準復元の条件</a></p>
+<p><strong>サイト削除後の復元</strong><br>公開を停止したサイトが対象です。復元用データは満了後90日間保管します。満了後90日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。公開維持費 6,000円（12か月）＋復元作業料 3,000円＝合計 9,000円（税込）。再公開日から12か月分です。<a href="website-terms.html#hosting-restoration">復元の条件</a></p>
 <p>無料提供を含め、各ページの下部にSHO WEB SUPPORTの制作案内を1件掲載します。終了・引き渡しは<a href="website-terms.html">利用条件</a>をご確認ください。</p>
 </details>
 </section>
@@ -168,6 +168,17 @@ const consult='ホームページ制作について注文前に相談したい�
 document.getElementById('consultTop').href='https://line.me/R/oaMessage/%40144dlsxp/?'+encodeURIComponent(consult);
 
 const plans=[...document.querySelectorAll('.plan')],templates=document.getElementById('templates');
+if(['one','semi','full'].includes(deepPlan)){
+ const heading=document.getElementById('choose-plan');
+ const list=document.querySelector('.plan-list');
+ const change=document.createElement('button');
+ change.type='button';change.textContent='他のプランも見る';
+ change.style.cssText='background:transparent;color:inherit;text-decoration:underline;min-height:44px;cursor:pointer;border:0;font:inherit';
+ heading.textContent='選んだ制作プラン';
+ list.before(change);
+ plans.forEach(el=>{el.hidden=el.dataset.plan!==state.plan});
+ change.onclick=()=>{plans.forEach(el=>el.hidden=false);heading.textContent='制作プランを選択';change.remove()};
+}
 function persist(){
  try{localStorage.setItem(STORE,JSON.stringify(state));return true}
  catch{document.getElementById('saveError').hidden=false;return false}

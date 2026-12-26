@@ -17,7 +17,7 @@ function drawPriceImage() {
     ['SHO管理での公開維持', [
       ['公開から最初の' + offer.initial_months + 'か月', '制作料金に含む'],
       ['2年目以降・継続を希望する場合', annualFee + '円 / 年'],
-      ...(restoration ? [['満了後の標準復元（希望時）', yen.format(restoration.total_jpy) + '円']] : []),
+      ...(restoration ? [['サイト削除後の復元（希望時）', yen.format(restoration.total_jpy) + '円']] : []),
     ]],
     ['公開後の内容更新', priceRows('.update-prices summary', 'b', 'strong')],
   ];

@@ -213,6 +213,14 @@ async function checkLiveArchive(browser) {
    check(await plans.nth(1).evaluate(el=>el.open),'Semi order plan opens');
    await plans.nth(1).locator('.close-plan').click();
    check(!await plans.nth(1).evaluate(el=>el.open),'Semi order plan closes');
+   check(await page.locator('a[href="band-homepage.html"],a[href="website-create.html"]').count()===0,'No secondary sales maze');
+   if(width===360)for(const plan of ['one','semi','full']){
+     await page.goto(BASE+'website-order.html?plan='+plan+'#choose-plan');
+     await page.locator('.plan.selected').first().waitFor();
+     assert.deepEqual(await page.locator('.plan:visible').evaluateAll(ns=>ns.map(n=>n.dataset.plan)),[plan]);
+     await page.getByText('他のプランも見る').click();
+     assert.equal(await page.locator('.plan:visible').count(),3);
+   }
    await page.goto(BASE+'website-order.html',{waitUntil:'domcontentloaded'});
    check(await page.locator('.promo-benefit').first().innerText()==='公開後30日間調整無料','First promo benefit is explicitly on second line');
    check((await page.locator('.promo .promo-main').nth(1).innerText()).includes('月8回まで'),'Campaign visibly states 8 monthly updates');
