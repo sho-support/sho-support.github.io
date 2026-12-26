@@ -6,7 +6,7 @@ const pages=JSON.parse(fs.readFileSync('test-results/sales-cloudflare/package.js
  try{
  const failures=[];
  for(const width of [360,1366]){
- const context=await browser.newContext({viewport:{width,height:820},locale:'ja-JP',timezoneId:'Asia/Tokyo',serviceWorkers:'block'});
+ const context=await browser.newContext({viewport:{width,height:820},locale:'ja-JP',timezoneId:'Asia/Tokyo'});
  await context.route('**/*',r=>{
  const u=new URL(r.request().url());
  if(['GET','HEAD'].includes(r.request().method())&&[origin,'https://cdn.jsdelivr.net','https://esm.sh','https://fonts.gstatic.com','https://fonts.googleapis.com'].includes(u.origin))return r.continue();
@@ -16,7 +16,7 @@ const pages=JSON.parse(fs.readFileSync('test-results/sales-cloudflare/package.js
  await Promise.all(Array.from({length:4},async()=>{
  while(work.length){
  const {path}=work.shift(),page=await context.newPage(),issues=[];
- page.on('pageerror',e=>issues.push(e.message.slice(0,90)));
+ page.on('pageerror',e=>issues.push(String(e.stack||e.message).slice(0,270)));
  page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)issues.push(r.status()+' '+new URL(r.url()).pathname)});
  try{
  await page.goto(origin+'/'+path,{waitUntil:'domcontentloaded',timeout:18000});

@@ -30,6 +30,7 @@ jobs:
           cache: npm
           cache-dependency-path: customer-hosting-v2/package-lock.json
       - run: npm ci --prefix customer-hosting-v2 --ignore-scripts --no-audit --no-fund
+      - run: npm test --prefix customer-hosting-v2
       - name: Verify the exact runtime adapters without external services
         run: node --experimental-vm-modules --test sales-hosting/tests/runtime-origin.test.mjs
       - name: Verify the full commercial HTTP routes on an isolated local database
