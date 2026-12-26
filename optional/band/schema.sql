@@ -142,3 +142,18 @@ create policy edit_library on public.band_repertoire for all to authenticated us
 create policy read_band on public.band_answers for select to authenticated using(public.band_active(site_id));
 create policy answer_self on public.band_answers for all to authenticated using
  (public.band_active(site_id) and user_id=auth.uid()) with check(public.band_active(site_id) and user_id=auth.uid());
+
+-- Managers control RSVP for the whole band. Missing preference means enabled.
+create table public.band_preferences(
+ site_id text primary key references public.band_licenses(site_id) on delete cascade,
+ attendance boolean not null default true
+);
+alter table public.band_preferences enable row level security;
+revoke all on public.band_preferences from public,anon,authenticated;
+grant select,insert,update on public.band_preferences to authenticated;
+create policy read_preferences on public.band_preferences for select to authenticated using(public.band_active(site_id));
+create policy manage_preferences on public.band_preferences for all to authenticated
+ using(site_id in(select site_id from public.band_roster where can_edit))
+ with check(site_id in(select site_id from public.band_roster where can_edit));
+create policy attendance_enabled on public.band_answers as restrictive for all to authenticated
+ using(not exists(select 1 from public.band_preferences p where p.site_id=band_answers.site_id and not p.attendance));

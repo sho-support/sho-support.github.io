@@ -113,6 +113,7 @@ dialog header{padding:0!important}
 <form id="add"><label>新しいスタジオ名<input id="name" required maxlength="80" placeholder="例　スタジオ仙台"></label><button>＋ スタジオを登録</button></form></dialog>
 <dialog id="settings" aria-labelledby="styleTitle">
 <header><h2 id="styleTitle">表示設定</h2><button id="cancelLook">閉じる</button></header>
+<label id="attendanceSetting">出欠確認<select id="attendanceMode"><option value="on">あり</option><option value="off">なし</option></select><small>「なし」にしても回答は残ります。</small></label>
 <p>カレンダーの色</p><div id="palette"></div>
 <label>背景写真<input type="file" accept="image/jpeg,image/png,image/webp" id="photo"></label>
 <div id="sample"></div><button id="noPhoto">写真を外す</button>
@@ -360,7 +361,11 @@ colors.forEach(([name,tone,paper],i)=>{
  btn.style.setProperty('--swatch',tone);btn.style.setProperty('--tint',paper);
  btn.onclick=()=>{draft.color=i;drawLook(draft)}
 });
-$('#look').onclick=()=>{draft={...saved};drawLook(draft);$('#lookMessage').textContent='';$('#settings').showModal()};
+let useAttendance=true;
+$('#look').onclick=()=>{
+ $('#attendanceSetting').hidden=!manager;
+ $('#attendanceMode').value=useAttendance?'on':'off';
+ draft={...saved};drawLook(draft);$('#lookMessage').textContent='';$('#settings').showModal()};
 $('#cancelLook').onclick=()=>$('#settings').close();
 $('#settings').onclose=()=>{photoSeq++;$('#photo').value='';$('#saveLook').disabled=false;drawLook(saved)};
 $('#noPhoto').onclick=()=>{photoSeq++;draft.photo='';$('#photo').value='';$('#lookMessage').textContent='';$('#saveLook').disabled=false;drawLook(draft)};
@@ -378,12 +383,27 @@ $('#photo').onchange=async()=>{
  }catch{if(seq===photoSeq)$('#lookMessage').textContent='20MB以下のJPEG・PNG・WebPを選んでください。'}
  finally{if(seq===photoSeq)$('#saveLook').disabled=false}
 };
-$('#saveLook').onclick=()=>{
- try{localStorage.setItem(prefKey,JSON.stringify(draft));saved={...draft};$('#settings').close()}
+$('#saveLook').onclick=async()=>{
+ const enabled=$('#attendanceMode').value==='on',tick=seq;
+ $('#saveLook').disabled=true;
+ try{
+  draft.attendance=enabled;
+  localStorage.setItem(prefKey,JSON.stringify(draft));saved={...draft};
+  if(manager&&enabled!==useAttendance){
+   
+   useAttendance=enabled;
+   const opened=[...document.querySelectorAll('#list article details')].map(el=>el.open);
+   render();
+   document.querySelectorAll('#list article details').forEach((el,i)=>el.open=opened[i]);
+  }
+  $('#settings').close()
+ }
  catch{$('#lookMessage').textContent='保存できません。ブラウザの保存設定や空き容量をご確認ください。'}
+ finally{$('#saveLook').disabled=false}
 };
 
 function render(){
+ $('#rename').hidden=!useAttendance;
  const [y,m,d]=selected.split('-').map(Number),cal=$('#calendar');
  $('#month').textContent=y+'年'+m+'月';cal.replaceChildren();
  for(const s of '日月火水木金土')add(cal,'b',s);
@@ -426,7 +446,7 @@ function render(){
   if(e.kind==='ライブ'){
    const out=add(body,'div','');out.className='timing';timing(out,e)
   }else if(e.cost!=null)add(body,'div',split(e.cost,e.people)).className='split';
-  attendance(body,e);
+  if(useAttendance)attendance(body,e);
   if(hasHP&&manager&&e.kind==='ライブ'){
    if(e.live_name)add(body,'button','HP更新を依頼する').onclick=()=>request(e);
    else add(body,'p','ライブ名を入力するとHP更新を依頼できます。')
@@ -456,7 +476,7 @@ async function load(date){
  manager=roster.can_edit;writer=manager||roster.can_post;$('#editor').hidden=!writer;
  $('#studio').replaceChildren(...rooms.map(r=>new Option(r.name,r.name)));
  if(!rooms.length)$('#studio').append(new Option('スタジオを登録してください',''));
- selected=date;events=rows;close();roomList();restoreLook();catalog();countdown();render();$('main').hidden=false;
+ selected=date;events=rows;close();roomList();restoreLook();useAttendance=saved.attendance!==false;catalog();countdown();render();$('main').hidden=false;
  $('#status').textContent=writer?'日付を選んで予定を登録・確認できます。':'日付を選ぶと予定を確認できます。'
 }
 async function save(q,date){

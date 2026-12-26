@@ -113,10 +113,11 @@ dialog header{padding:0!important}
 <form id="add"><label>新しいスタジオ名<input id="name" required maxlength="80" placeholder="例　スタジオ仙台"></label><button>＋ スタジオを登録</button></form></dialog>
 <dialog id="settings" aria-labelledby="styleTitle">
 <header><h2 id="styleTitle">表示設定</h2><button id="cancelLook">閉じる</button></header>
+<label id="attendanceSetting">出欠確認（バンド共通）<select id="attendanceMode"><option value="on">あり</option><option value="off">なし</option></select><small>「なし」にしても回答は残ります。</small></label>
 <p>カレンダーの色</p><div id="palette"></div>
 <label>背景写真<input type="file" accept="image/jpeg,image/png,image/webp" id="photo"></label>
 <div id="sample"></div><button id="noPhoto">写真を外す</button>
-<p><small>設定と写真はこのブラウザだけに保存されます。メンバーには共有されません。</small></p>
+<p><small>色と写真はこのブラウザだけに保存されます。メンバーには共有されません。</small></p>
 <div role="status" id="lookMessage"></div><button id="saveLook">この設定で保存</button></dialog>
 <div class="month"><button id="prev">前月</button><h2 id="month" aria-live="polite"></h2><button id="next">翌月</button></div>
 <div id="calendar"></div>
@@ -285,14 +286,17 @@ const saveSong=row=>read(db.from('band_repertoire').upsert(row,{onConflict:'site
 const answer=row=>read(db.from('band_answers').upsert(row,{onConflict:'event_id,user_id'}).select().single());
 const rename=nickname=>read(db.from('band_roster').update({nickname}).eq('site_id',site_id).eq('user_id',user).select().single());
 async function extras(rows,tick){
- const [songs,people,votes,gigs,last]=await Promise.all([
+ const [songs,people,votes,gigs,last,prefs]=await Promise.all([
+  
   read(db.from('band_repertoire').select('title,seconds').eq('site_id',site_id).order('title')),
   read(db.rpc('band_members',{workspace:site_id})),
   rows.length?read(db.from('band_answers').select('event_id,user_id,reply').eq('site_id',site_id).in('event_id',rows.map(e=>e.id))):[],
   read(db.from('band_events').select('id,starts_at,live_name,place').eq('site_id',site_id).eq('kind','ライブ').gte('starts_at',new Date().toISOString()).order('starts_at').limit(1)),
-  read(db.from('band_events').select('people').eq('site_id',site_id).eq('kind','練習').not('people','is',null).order('changed_at',{ascending:false}).limit(1))
+  read(db.from('band_events').select('people').eq('site_id',site_id).eq('kind','練習').not('people','is',null).order('changed_at',{ascending:false}).limit(1)),
+  read(db.from('band_preferences').select('attendance').eq('site_id',site_id))
  ]);
  if(seq!==tick)return;
+ useAttendance=prefs[0]?.attendance!==false;
  library=songs;members=people;answers=votes;hasHP=!!people[0]?.hp;nextGig=gigs[0];lastPeople=last[0]?.people||''
 }
 function mode(){
@@ -364,7 +368,11 @@ colors.forEach(([name,tone,paper],i)=>{
  btn.style.setProperty('--swatch',tone);btn.style.setProperty('--tint',paper);
  btn.onclick=()=>{draft.color=i;drawLook(draft)}
 });
-$('#look').onclick=()=>{draft={...saved};drawLook(draft);$('#lookMessage').textContent='';$('#settings').showModal()};
+let useAttendance=true;
+$('#look').onclick=()=>{
+ $('#attendanceSetting').hidden=!manager;
+ $('#attendanceMode').value=useAttendance?'on':'off';
+ draft={...saved};drawLook(draft);$('#lookMessage').textContent='';$('#settings').showModal()};
 $('#cancelLook').onclick=()=>$('#settings').close();
 $('#settings').onclose=()=>{photoSeq++;$('#photo').value='';$('#saveLook').disabled=false;drawLook(saved)};
 $('#noPhoto').onclick=()=>{photoSeq++;draft.photo='';$('#photo').value='';$('#lookMessage').textContent='';$('#saveLook').disabled=false;drawLook(draft)};
@@ -382,12 +390,31 @@ $('#photo').onchange=async()=>{
  }catch{if(seq===photoSeq)$('#lookMessage').textContent='20MB以下のJPEG・PNG・WebPを選んでください。'}
  finally{if(seq===photoSeq)$('#saveLook').disabled=false}
 };
-$('#saveLook').onclick=()=>{
- try{localStorage.setItem(prefKey,JSON.stringify(draft));saved={...draft};$('#settings').close()}
+$('#saveLook').onclick=async()=>{
+ const enabled=$('#attendanceMode').value==='on',tick=seq;
+ $('#saveLook').disabled=true;
+ try{
+  
+  localStorage.setItem(prefKey,JSON.stringify(draft));saved={...draft};
+  if(manager&&enabled!==useAttendance){
+   try{
+    await read(db.from('band_preferences').upsert({site_id,attendance:enabled}).select().single());
+    if(enabled&&events.length)answers=await read(db.from('band_answers').select('event_id,user_id,reply').eq('site_id',site_id).in('event_id',events.map(e=>e.id)));
+   }catch{$('#lookMessage').textContent='出欠設定を確認できません。再読み込みしてください。';return}
+   if(tick!==seq)return;
+   useAttendance=enabled;
+   const opened=[...document.querySelectorAll('#list article details')].map(el=>el.open);
+   render();
+   document.querySelectorAll('#list article details').forEach((el,i)=>el.open=opened[i]);
+  }
+  $('#settings').close()
+ }
  catch{$('#lookMessage').textContent='保存できません。ブラウザの保存設定や空き容量をご確認ください。'}
+ finally{$('#saveLook').disabled=false}
 };
 
 function render(){
+ $('#rename').hidden=!useAttendance;
  const [y,m,d]=selected.split('-').map(Number),cal=$('#calendar');
  $('#month').textContent=y+'年'+m+'月';cal.replaceChildren();
  for(const s of '日月火水木金土')add(cal,'b',s);
@@ -430,7 +457,7 @@ function render(){
   if(e.kind==='ライブ'){
    const out=add(body,'div','');out.className='timing';timing(out,e)
   }else if(e.cost!=null)add(body,'div',split(e.cost,e.people)).className='split';
-  attendance(body,e);
+  if(useAttendance)attendance(body,e);
   if(hasHP&&manager&&e.kind==='ライブ'){
    if(e.live_name)add(body,'button','HP更新を依頼する').onclick=()=>request(e);
    else add(body,'p','ライブ名を入力するとHP更新を依頼できます。')
