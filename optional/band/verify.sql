@@ -1,4 +1,5 @@
-insert into band_roster values ('a','00000000-0000-0000-0000-000000000001',true),('a','00000000-0000-0000-0000-000000000002',false);
+insert into band_roster(site_id,user_id,can_edit) values ('a','00000000-0000-0000-0000-000000000001',true),('a','00000000-0000-0000-0000-000000000002',false);
+set test.uid='00000000-0000-0000-0000-000000000001';
 insert into band_events(site_id,starts_at,kind,place) values('b',now(),'ライブ','other');
 set role authenticated;
 set test.uid='00000000-0000-0000-0000-000000000001';
@@ -16,6 +17,13 @@ do $$ begin
  assert not found;
  begin update band_roster set can_edit=true; raise exception 'role escalation'; exception when insufficient_privilege then null; end;
 end $$;
+insert into band_events(site_id,starts_at,kind,place,songs) values ('a',now(),'ライブ','hall',array['A','B','C','D']);
+do $ begin
+ update band_events set notes='edited' where kind='ライブ'; assert found;
+ assert (select cardinality(songs) from band_events where kind='ライブ')=4;
+ begin insert into band_events(site_id,starts_at,kind,place) values ('b',now(),'練習','other');raise exception 'cross-site write';exception when insufficient_privilege then null;end;
+ delete from band_events where kind='ライブ'; assert found;
+end $;
 reset role;
 delete from band_roster;
 set role authenticated;
