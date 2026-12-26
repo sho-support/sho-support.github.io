@@ -2,6 +2,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const b=await chromium.launch();
  try{
+ const {buildGuns}=await import('./build-guns.mjs');
+ process.chdir('../..');buildGuns('/tmp/guns-test.html');process.chdir('optional/band');
+ const guns=await b.newPage({viewport:{width:320,height:800}});
+ guns.setDefaultTimeout(5000);
+ await guns.route('**/*',r=>r.request().url().includes('website-client.js')?r.fulfill({contentType:'application/javascript',body:`
+ export const requireWebsiteSession=()=>{};
+ const guest=location.search.includes('guest');
+ export const websiteSupabase={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:guest?null:{user:{id:'test'}}}})},rpc:async(name)=>({data:name==='guns_request_access'})};
+ `}):r.fulfill({contentType:'text/html',path:'/tmp/guns-test.html'}));
+ await guns.goto('https://band.invalid/?guest');
+ await guns.waitForSelector('#loginBand');await guns.click('#switchMode');
+ assert.equal(await guns.innerText('#go'),'確認メールを送る');
+ assert.ok(await guns.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await guns.goto('https://band.invalid/?site=other');await guns.click('#apply');
+ await guns.getByText('申請済み').waitFor();
+ assert.ok(await guns.isHidden('main')&&await guns.isHidden('#rosterPanel'));
+ await guns.close();
  const guest=await b.newPage();
  guest.setDefaultTimeout(8000);
  await guest.route('**/*',r=>{

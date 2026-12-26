@@ -1,0 +1,13 @@
+<header><div><small>MEMBERS ONLY</small><h1 style="margin:0;font-size:21px">Guns N’ Loses</h1></div><button id="logout" hidden>ログアウト</button></header>
+<p id="status" role="status">ログインを確認中…</p>
+<article id="signin" hidden>
+<h2>メンバー用の予定表</h2>
+<form id="loginBand">
+<label>メールアドレス<input type="email" required autocomplete="email" id="mail"></label>
+<label>パスワード<input type="password" required autocomplete="current-password" id="pwd"></label>
+<button id="go">ログイン</button></form>
+<p><button id="switchMode">初めての方はアカウントを作成</button></p>
+<a href="/website-recover.html?next=%2Fwebsite-guns-schedule.html">パスワードを忘れた方</a>
+</article>
+<article id="join" hidden><h2>バンドへの参加</h2><p>申請するとSHOにメールアドレスが伝わります。承認後にこのページを開き直してください。</p><button id="apply">参加を申請する</button></article>
+<details id="rosterPanel" hidden><summary>メンバー管理</summary><button id="copyUrl">参加用URLをコピー</button> <button id="refreshList">再読込</button><div id="requests"></div></details>

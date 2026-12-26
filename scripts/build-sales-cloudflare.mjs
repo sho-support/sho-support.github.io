@@ -17,7 +17,9 @@ assert.deepEqual(Object.keys(config.assets).sort(), ['directory', 'html_handling
 const target = 'dist-cloudflare';
 rmSync(target, { recursive: true, force: true });
 cpSync('dist', target, { recursive: true });
-// Standalone synthetic data only. Never include the authenticated member page.
+// No schedule data in the bundle. Only the dedicated Guns shell is distributed.
+import {buildGuns} from '../optional/band/build-guns.mjs';
+buildGuns(join(target,'website-guns-schedule.html'));
 cpSync('optional/band/demo.html',join(target,'website-band-demo.html'));
 const headers = '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n';
 writeFileSync(join(target, '_headers'), headers);
