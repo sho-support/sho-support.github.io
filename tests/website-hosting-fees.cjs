@@ -14,10 +14,7 @@ async function downloadedImage(page, button, filename) {
 }
 
 async function checkShareImages(page, check, outputDir) {
-  await page.goto(base+'website-support.html');
-  const entry = page.getByRole('link', {name: 'ホームページを無料で試作 →'});
-  check(await entry.isVisible(), 'The sales page links to the free trial');
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     window.drawnPriceLabels = [];
     const draw = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
@@ -25,8 +22,18 @@ async function checkShareImages(page, check, outputDir) {
       draw.call(this, text, ...args);
     };
   });
+  await page.goto(base+'website-support.html');
+  const entry = page.getByRole('link', {name: 'ホームページを無料で試作 →'});
+  check(await entry.isVisible(), 'The sales page links to the free trial');
+  await page.locator('#priceThumb').waitFor();
+  check(await page.locator('.calendar-shot img').evaluate(img=>img.naturalWidth===360),'Demo screenshot loaded');
+  await page.click('#showSheet');
+  check(await page.locator('#sheetDialog').isVisible(),'Price sheet can be enlarged');
+  await page.click('#sheetDialog button');
   const prices = await downloadedImage(page, '料金表を画像で保存', 'sho-website-prices.png');
   const labels = await page.evaluate(() => window.drawnPriceLabels);
+  check(labels.includes('1,980円')&&labels.includes('4,980円'),'Both one-time calendar prices are printed');
+  check(prices.equals(Buffer.from((await page.locator('#priceThumb').getAttribute('src')).split(',')[1],'base64')),'Preview and download match exactly');
   check(['¥15,000〜', '¥22,000〜', '¥30,000〜', '6,000円 / 年', '9,000円', '¥7,000 / 月'].every(label => labels.includes(label)), 'The price image includes the fixed standard restoration amount');
   check(labels.join('').includes('公開終了から90日以内'), 'Price image states the restoration deadline from end of publication');
   check(labels.join('').includes('復元作業料 3,000円'), 'The price image itemizes the restoration work');

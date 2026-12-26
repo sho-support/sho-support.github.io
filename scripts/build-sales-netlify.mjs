@@ -28,12 +28,14 @@ for (const file of files) {
       html = html.replaceAll('src="' + legacy, 'src="' + legacyOrigin + legacy);
       html = html.replaceAll("src='" + legacy, "src='" + legacyOrigin + legacy);
     }
+    html=html.replaceAll('href="optional/band/demo.html"','href="website-band-demo.html"');
     writeFileSync(target, html);
   } else {
     copyFileSync(source, target);
   }
 }
 cpSync(join(root, 'admin'), join(output, 'admin'), { recursive: true });
+copyFileSync(join(root,'optional/band/demo.html'),join(output,'website-band-demo.html'));
 copyFileSync(join(output, 'website-support.html'), join(output, 'index.html'));
 
 // Ensure all local HTML link targets resolve in the selected deploy package.
