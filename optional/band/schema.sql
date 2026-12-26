@@ -62,3 +62,29 @@ create policy own_events on public.band_events for all to authenticated
  with check(author=(select auth.uid()) and site_id in (select site_id from public.band_roster where can_post));
 create policy add_studio on public.band_studios for insert to authenticated
  with check(site_id in (select site_id from public.band_roster where can_post));
+
+-- Operator-only, after reconciliation. No payment data is exposed to member clients.
+create function public.activate_band_purchase(
+  receipt text, amount_yen integer, manager_id uuid, website_id text default null,
+  contract_end timestamptz default null
+) returns text language plpgsql security invoker set search_path='' as $activate$
+declare
+  workspace text;
+begin
+  insert into public.band_licenses(site_id,hp_id,paid_yen,payment_ref,hp_until)
+   values(coalesce(website_id,gen_random_uuid()::text),website_id,amount_yen,receipt,contract_end)
+   returning site_id into workspace;
+  insert into public.band_roster(site_id,user_id,can_edit) values(workspace,manager_id,true);
+  return workspace;
+end
+$activate$;
+revoke all on function public.activate_band_purchase(text,integer,uuid,text,timestamptz) from public,anon,authenticated;
+-- Extending a paid HP contract never creates another calendar charge.
+create function public.extend_band_contract(website_id text, contract_end timestamptz)
+ returns void language plpgsql security invoker set search_path='' as $extend$
+begin
+ update public.band_licenses set hp_until=contract_end
+ where hp_id=website_id and disabled_at is null and hp_until<contract_end;
+end
+$extend$;
+revoke all on function public.extend_band_contract(text,timestamptz) from public,anon,authenticated;

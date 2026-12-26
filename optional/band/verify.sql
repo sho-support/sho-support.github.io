@@ -43,3 +43,20 @@ do $$ begin
  assert (select count(*) from band_events)=0;
  assert (select count(*) from band_studios)=0;
 end $$;
+
+reset role;
+insert into website_sites values ('c');
+do $sales$
+declare
+ manager_id uuid:='00000000-0000-0000-0000-000000000001';
+ workspace text;
+begin
+ assert not has_function_privilege('authenticated','public.activate_band_purchase(text,integer,uuid,text,timestamptz)','execute');
+ begin perform public.activate_band_purchase('wrong',1980,manager_id);raise exception 'discount without HP';exception when check_violation then null;end;
+ workspace:=public.activate_band_purchase('paid',4980,manager_id);
+ assert (select can_edit from band_roster where site_id=workspace and user_id=manager_id);
+ begin perform public.activate_band_purchase('paid',4980,manager_id);raise exception 'duplicate receipt';exception when unique_violation then null;end;
+ workspace:=public.activate_band_purchase('addon',1980,manager_id,'c',now()+interval '1 month');
+ perform public.extend_band_contract('c',now()+interval '1 year');
+ assert (select count(*) from band_licenses where hp_id='c' and hp_until>now()+interval '11 months')=1;
+end $sales$;
