@@ -13,7 +13,7 @@ const card=`<!-- HOSTING_OFFER_START -->
 <details><summary>更新・復元の条件を見る</summary>
 <p>初年度は公開から12か月。満了${HOSTING_OFFER.notice_days}日前までにご案内します。継続のお申込みと入金で12か月更新します。月払いではありません。</p>
 <p>公開環境・HTTPS・公開版の保管・障害時の復旧を含みます。内容更新・大幅な変更・お客様名義のドメイン費用は別料金です。</p>
-<p><strong>サイト削除後の復元</strong><br>公開を停止したサイトが対象です。復元用データは満了後${HOSTING_RESTORATION.request_days}日間保管します。満了後${HOSTING_RESTORATION.request_days}日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。${restorationPrice()}。再公開日から${HOSTING_RESTORATION.hosting_months}か月分です。<a href="website-terms.html#hosting-restoration">復元の条件</a></p>
+<p><strong>サイト削除後の復元</strong><br>公開終了から${HOSTING_RESTORATION.request_days}日以内に公式LINEでお申し込みください。最後に公開していたサイトを同じSHO管理URLで再公開します。${restorationPrice()}。再公開日から${HOSTING_RESTORATION.hosting_months}か月分です。<a href="website-terms.html#hosting-restoration">復元の条件</a></p>
 <p>無料提供を含め、各ページの下部にSHO WEB SUPPORTの制作案内を1件掲載します。終了・引き渡しは<a href="website-terms.html">利用条件</a>をご確認ください。</p>
 </details>
 </section>

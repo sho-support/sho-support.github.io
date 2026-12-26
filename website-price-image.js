@@ -25,7 +25,7 @@ function drawPriceImage() {
     '全プラン共通で、各ページ下部に制作元の広告を1件掲載します。',
     '公開後30日間は、プラン内の調整が無料。',
     '公開維持は継続申込み制。自動更新・自動課金なし。',
-    ...(restoration ? [`満了後${restoration.request_days}日以内の申込み。${restoration.price_label}。`] : []),
+    ...(restoration ? [`復元の申込みは公開終了から${restoration.request_days}日以内。${restoration.price_label}。`] : []),
     '振込手数料は別途。合計は正式見積りでご確認ください。',
   ];
   const campaign = document.querySelector('.campaign strong');

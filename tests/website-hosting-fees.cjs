@@ -28,6 +28,7 @@ async function checkShareImages(page, check, outputDir) {
   const prices = await downloadedImage(page, '料金表を画像で保存', 'sho-website-prices.png');
   const labels = await page.evaluate(() => window.drawnPriceLabels);
   check(['¥15,000〜', '¥22,000〜', '¥30,000〜', '6,000円 / 年', '9,000円', '¥7,000 / 月'].every(label => labels.includes(label)), 'The price image includes the fixed standard restoration amount');
+  check(labels.join('').includes('公開終了から90日以内'), 'Price image states the restoration deadline from end of publication');
   check(labels.join('').includes('復元作業料 3,000円'), 'The price image itemizes the restoration work');
   check(prices.subarray(1, 4).toString() === 'PNG' && prices.readUInt32BE(16) === 900, 'The price sheet downloads as a readable PNG');
 
@@ -117,7 +118,7 @@ async function checkShareImages(page, check, outputDir) {
    const fee=page.locator('.hosting-fee');check(await fee.isVisible(),'Hosting fee visible '+name+' '+width);
    const summary=fee.locator('summary');
    const initial=await fee.innerText();
-   check(initial.includes('6,000円／年（税込・年払い）')&&initial.includes('自動更新・自動課金はありません')&&initial.includes('制作元の広告')&&!initial.includes('満了後90日以内'),'Pricing essentials remain visible before expansion');
+   check(initial.includes('6,000円／年（税込・年払い）')&&initial.includes('自動更新・自動課金はありません')&&initial.includes('制作元の広告')&&!initial.includes('公開終了から90日以内'),'Pricing essentials remain visible before expansion');
    if(width===360&&name==='website-support'){
     const jpg=(await fee.screenshot({type:'jpeg',quality:85})).toString('base64').match(/.{1,4000}/g);
     jpg.forEach((data,i)=>console.log('SHO_UI_IMAGE fee-mobile '+i+'/'+jpg.length+' '+data));
@@ -125,7 +126,7 @@ async function checkShareImages(page, check, outputDir) {
    await summary.click();
    const text=await fee.innerText();check(text.includes('6,000円／年（税込・年払い）')&&text.includes('月払いではありません'),'Annual billing unambiguous');
    check(text.includes('自動更新・自動課金はありません'),'Renewal requires opt-in');
-   check(text.includes('満了後90日以内')&&text.includes('復元作業料 3,000円＝合計 9,000円（税込）'),'Fixed restoration is disclosed before applying');
+   check(text.includes('公開終了から90日以内')&&text.includes('復元作業料 3,000円＝合計 9,000円（税込）'),'Fixed restoration is disclosed before applying');
    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),'No horizontal overflow '+name+' '+width);
   }
   await page.goto(base+'website-order-confirm.html',{waitUntil:'domcontentloaded'});
