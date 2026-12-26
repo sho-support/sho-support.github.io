@@ -19,6 +19,28 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await guns.getByText('申請済み').waitFor();
  assert.ok(await guns.isHidden('main')&&await guns.isHidden('#rosterPanel'));
  await guns.close();
+ for(const manager of [false,true]){
+ const member=await b.newPage({viewport:{width:360,height:820}});
+ member.setDefaultTimeout(5000);
+ await member.route('**/*',r=>r.request().url().includes('website-client.js')?r.fulfill({contentType:'application/javascript',body:`
+ export const requireWebsiteSession=()=>{};
+ export const websiteSupabase={auth:{onAuthStateChange(){},getSession:async()=>({data:{session:{user:{id:'test'}}}})},
+ rpc:async(name,args)=>({data:name==='band_active'?args.workspace==='guns-n-loses':name==='guns_manage'?[{member_id:'sample',member_email:'member@example.invalid',pending:true}]:[]}),
+ from(key){return {select(){return this},single(){return this},eq(){return this},gte(){return this},lt(){return this},order(){return this},not(){return this},limit(){return this},then(ok){ok({data:key==='band_roster'?{can_edit:${manager},can_post:true}:[]})}}}};
+ `}):r.fulfill({contentType:'text/html',path:'/tmp/guns-test.html'}));
+ await member.goto('https://band.invalid/?site=other');
+ await member.waitForSelector('#calendar button');
+ assert.equal(await member.isVisible('#rosterPanel'),manager);
+ assert.ok(await member.isHidden('#join')&&await member.isHidden('#signin'));
+ if(manager){
+  await member.click('#rosterPanel summary');
+  await member.getByText('承認',{exact:true}).waitFor();
+  assert.match(await member.innerText('#requests'),/member@example.invalid/);
+ }
+ assert.ok(await member.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await member.close()
+ }
+ console.log('GUNS_MANAGER_AND_MEMBER_UI_OK');
  const guest=await b.newPage();
  guest.setDefaultTimeout(8000);
  await guest.route('**/*',r=>{
