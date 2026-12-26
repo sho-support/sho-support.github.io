@@ -80,6 +80,15 @@ dialog header{padding:0!important}
 .track .between button{width:auto;background:white!important;color:var(--tone);font-size:14px}
 #total,#share,.timing,.split{display:block;font-weight:700;padding:8px 0;overflow-wrap:anywhere}
 #total{position:sticky;bottom:0;background:#fff;border-top:1px solid #dae3ed;z-index:1}
+.setTimes{width:100%;border-collapse:collapse;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
+.setTimes th,.setTimes td{text-align:right;padding:5px 3px;border-bottom:1px solid #dce6ec;white-space:nowrap}
+.setTimes th{background:#f1f6fa;font-size:13px;color:#405260}
+.setTimes :is(th,td):first-child{text-align:left;white-space:normal;overflow-wrap:anywhere;width:100%}
+.setTimes td:first-child{padding-left:2em;text-indent:-1.8em}
+.setTimes td:first-child::before{content:attr(data-no);display:inline-block;width:1.8em;text-indent:0;color:#526674}
+.setTimes :is(td,th):not(:first-child){min-width:5.3em}
+#list .body .timing:not(:empty){padding:7px 3px}
+#total,.timing{font-variant-numeric:tabular-nums}
 .under{color:#054ebe}.over{color:#bb1232}
 .vote{display:flex;gap:5px}.vote button{flex:1;margin:0!important;padding:6px 2px;font-weight:700;font-size:14px}
 .vote [aria-pressed=true]{background:var(--tone);color:white}
@@ -164,17 +173,17 @@ function seconds(v){
  return Number(m[1])*60+Number(m[2]||0)
 }
 function clock(n){return n?Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):''}
-function span(n){return Math.floor(n/60)+'分'+(n%60?n%60+'秒':'')}
+function span(n){return (n>=60||!n?Math.floor(n/60)+'分':'')+(n%60?n%60+'秒':'')}
 function timing(out,e){
  out.replaceChildren();
  const missing=e.songs.filter((_,i)=>!e.durations?.[i]).length;
  if(!e.songs.length){out.textContent=e.slot?'持ち時間 '+e.slot+'分':'';return}
  const sum=a=>(a||[]).reduce((x,y)=>x+y,0),gap=sum(e.gaps),total=sum(e.durations)+gap;
- add(out,'div',(missing?'入力済み ':'合計 ')+span(total)+(gap?'（間奏・MC '+span(gap)+'）':''));
+ add(out,'div',(missing?'入力済み ':'合計 ')+span(total)+(e.slot?' ／ 持ち時間 '+e.slot+'分':''));
  if(missing){add(out,'small','曲の長さが未入力です（'+missing+'曲）');return}
  if(e.slot){
   const diff=e.slot*60-total;
-  add(out,'div','持ち時間'+e.slot+'分 ・ '+(diff===0?'ぴったり':span(Math.abs(diff))+(diff>0?'の余裕':'オーバー'))).className=diff<0?'over':'under'
+  add(out,'div',diff===0?'±0分　ぴったり':(diff>0?'−':'＋')+span(Math.abs(diff))+(diff>0?'の余裕':'オーバー')).className=diff<0?'over':'under'
  }
 }
 function split(cost,n){
@@ -208,7 +217,7 @@ function song(title='',duration=0,gap=0){
  const name=add(box,'input','');name.className='songName';name.value=title;name.placeholder='曲名を直接入力';name.maxLength=120;name.setAttribute('aria-label','曲名');
  const cols=add(box,'div','');cols.className='trackTimes';
  function field(label,cls,n){const el=add(add(cols,'label',label),'input','');el.className=cls;el.value=clock(n);el.placeholder=cls==='length'?'4:30':'0:00';el.maxLength=7;return el}
- const len=field('曲の長さ','length',duration);field('曲後の間奏・MC','gap',gap);
+ const len=field('曲の長さ','length',duration);field('曲後のMC・休憩','gap',gap);
  sel.onchange=()=>{const r=library.find(t=>t.title===sel.value);if(r){name.value=r.title;len.value=clock(r.seconds);calculate()}};
  name.oninput=()=>{sel.value=''};
  return name
@@ -441,7 +450,16 @@ function render(){
   if(e.notes)add(body,'p',e.notes);
   if(e.songs?.length){
    add(body,'h3','セットリスト（'+e.songs.length+'曲）');
-   const ol=add(body,'ol','');e.songs.forEach((title,i)=>add(ol,'li',title+(e.durations?.[i]?'　'+clock(e.durations[i]):'')+(e.gaps?.[i]?' ＋ '+clock(e.gaps[i]):'')))
+   const table=add(body,'table','');table.className='setTimes';table.setAttribute('aria-label','曲ごとの時間');
+   const head=table.createTHead().insertRow(),rows=table.createTBody();
+   for(const label of ['曲名','演奏時間','曲後のMC・休憩'])add(head,'th',label).scope='col';
+   const duration=n=>Math.floor(n/60)+'分'+String(n%60).padStart(2,'0')+'秒';
+   e.songs.forEach((title,i)=>{
+    const tr=rows.insertRow();
+    add(tr,'td',title).dataset.no=(i+1)+'.';
+    add(tr,'td',e.durations?.[i]?duration(e.durations[i]):'未入力');
+    add(tr,'td',e.gaps?.[i]?duration(e.gaps[i]):'—')
+   })
   }
   if(e.kind==='ライブ'){
    const out=add(body,'div','');out.className='timing';timing(out,e)
