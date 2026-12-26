@@ -1,0 +1,61 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>バンドの予定</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:640px;background:#edf8fb;color:#173745;padding:18px;font:16px/1.6 system-ui}header{display:flex;align-items:center;justify-content:space-between}h1{font-size:24px}h2{font-size:18px;margin:0}article,details{background:white;padding:16px;margin:12px 0;border-radius:14px;overflow-wrap:anywhere}article:first-child{border-top:5px solid #007080}summary{cursor:pointer;font-weight:bold;min-height:44px;line-height:44px}button,input,select,textarea{min-width:0;max-width:100%;font:inherit;min-height:44px;border:1px solid #96c4cd;border-radius:8px;padding:8px;background:white;color:#00576b}button{cursor:pointer}input,select,textarea,form button{width:100%}form button{background:#00697b;color:white}label{display:block;margin:10px 0}article p{white-space:pre-wrap}small{color:#41606b}
+</style>
+<header><h1>バンドの予定</h1><button id="logout">ログアウト</button></header>
+<p id="status" role="status">ログインを確認中…</p>
+<main hidden>
+<small>メンバー限定 ・ 日本時間 ・ HPには掲載されません</small>
+<section id="editor" hidden>
+<details id="entry"><summary>＋ 予定を登録</summary>
+<form id="event"><label>種類<select id="kind"><option>練習</option><option>ライブ</option></select></label>
+<label>日付<input required type="date" id="day"></label><label>開始時間<input required type="time" id="time"></label>
+<label id="room">スタジオ<select id="studio" required></select></label>
+<label id="live" hidden>ライブ会場<input id="venue" maxlength="80" disabled required></label>
+<label>備考（任意）<textarea rows="3" placeholder="練習する曲や集合時間など" id="notes" maxlength="1000"></textarea></label>
+<button>保存する</button></form><button id="reset" hidden>変更をやめる</button></details>
+<details><summary>いつものスタジオを追加</summary><form id="add"><label>スタジオ名<input id="name" required maxlength="80"></label><button>登録する</button></form></details></section>
+<div id="list"></div></main>
+<script type="module">
+import {websiteSupabase as db,requireWebsiteSession} from '/website-client.js';
+const $=s=>document.querySelector(s),site_id=new URLSearchParams(location.search).get('site');
+let edit=null,writer=false;
+function clear(){ $('main').hidden=true;$('#list').replaceChildren();$('#studio').replaceChildren();$('#event').reset();$('#add').reset(); }
+function failed(){clear();$('#status').textContent='予定を表示できません。参加登録と通信状態を確認して再読み込みしてください。'}
+async function read(query){const {data,error}=await query;if(error)throw error;return data}
+function mode(){const live=$('#kind').value==='ライブ';$('#room').hidden=$('#studio').disabled=live;$('#live').hidden=$('#venue').disabled=!live}
+$('#kind').onchange=mode;
+function reset(){edit=null;$('#reset').hidden=true;$('#event').reset();mode();$('#entry').open=false;$('#entry summary').textContent='＋ 予定を登録'}
+$('#reset').onclick=reset;
+$('#logout').onclick=async()=>{clear();const {error}=await db.auth.signOut({scope:'local'});if(error)return failed();location.replace('/website-login.html')};
+window.addEventListener('pagehide',clear);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')failed()});
+const stamp=t=>new Date(Date.parse(t)+32400000).toISOString();
+function item(e){
+ const card=document.createElement('article'),date=stamp(e.starts_at);
+ function add(tag,val){const el=document.createElement(tag);el.textContent=val;card.append(el);return el}
+ add('small',e.kind+' ・ '+date.slice(0,10)+' '+date.slice(11,16));add('h2',e.place);if(e.notes)add('p',e.notes);
+ if(writer){
+ add('button','変更').onclick=()=>{edit=e.id;$('#reset').hidden=false;$('#entry summary').textContent='予定を変更';$('#kind').value=e.kind;mode();$('#day').value=date.slice(0,10);$('#time').value=date.slice(11,16);$(e.kind==='練習'?'#studio':'#venue').value=e.place;$('#notes').value=e.notes;$('#entry').open=true;$('#day').focus()};
+ add('button','削除').onclick=()=>{if(confirm(date.slice(0,10)+' '+e.place+' の予定を削除しますか？'))save(()=>db.from('band_events').delete().eq('site_id',site_id).eq('id',e.id))}
+ }
+ $('#list').append(card)
+}
+async function load(){
+ const roster=await read(db.from('band_roster').select('can_edit').eq('site_id',site_id).single());
+ writer=roster.can_edit;$('#editor').hidden=!writer;
+ const rooms=await read(db.from('band_studios').select('name').eq('site_id',site_id).order('name'));
+ $('#studio').replaceChildren(new Option(rooms.length?'選択してください':'先にスタジオを追加',''),...rooms.map(r=>new Option(r.name,r.name)));
+ const events=await read(db.from('band_events').select('*').eq('site_id',site_id).gte('starts_at',stamp(new Date().toISOString()).slice(0,10)+'T00:00:00+09:00').order('starts_at'));
+ $('#list').replaceChildren();events.forEach(item);$('#status').textContent=events.length?'今日からの予定':'これからの予定はありません';$('main').hidden=false;
+}
+let busy=false;
+async function save(fn){
+ if(busy)return;busy=true;
+ try{await read(fn().select().single());location.reload()}catch{busy=false;alert('保存できませんでした。重複や編集権限を確認してください。')}
+}
+$('#add').onsubmit=e=>{e.preventDefault();save(()=>db.from('band_studios').insert({site_id,name:$('#name').value.trim()}))};
+$('#event').onsubmit=e=>{e.preventDefault();const kind=$('#kind').value,place=$(kind==='練習'?'#studio':'#venue').value.trim(),row={site_id,kind,place,starts_at:$('#day').value+'T'+$('#time').value+':00+09:00',notes:$('#notes').value.trim()};save(()=>edit?db.from('band_events').update(row).eq('site_id',site_id).eq('id',edit):db.from('band_events').insert(row))};
+try{if(await requireWebsiteSession()){if(!site_id)throw Error();await load()}}catch{failed()}
+</script></html>

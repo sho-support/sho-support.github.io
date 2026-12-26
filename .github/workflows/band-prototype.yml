@@ -1,0 +1,26 @@
+name: Private schedule prototype
+on:
+  push:
+    branches: [architecture/sales-cloudflare]
+    paths: ['optional/band/**', '.github/workflows/band-prototype.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise roster isolation on a disposable database
+        working-directory: optional/band
+        run: |
+          docker run --name band-test --rm -d -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
+          trap 'docker stop band-test' EXIT
+          for i in {1..40}; do docker exec band-test pg_isready -U postgres -h 127.0.0.1 && break; sleep 1; done
+          cat fixture.sql schema.sql verify.sql | docker exec -i band-test psql -U postgres -v ON_ERROR_STOP=1
+      - name: Check practice and live entry with synthetic data
+        working-directory: optional/band
+        run: |
+          npm install --prefix /tmp/band-qa --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          /tmp/band-qa/node_modules/.bin/playwright install chromium
+          NODE_PATH=/tmp/band-qa/node_modules node test.cjs
