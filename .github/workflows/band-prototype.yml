@@ -32,6 +32,8 @@ jobs:
           docker exec band-test pg_dump -U postgres -Fc postgres | docker exec -i band-test pg_restore -U postgres -d restored --exit-on-error
           docker exec -i band-test psql -U postgres -d restored -v ON_ERROR_STOP=1 < restored.sql
           echo "RESTORE_AND_SHARING_OK"
+          cat guns.sql guns-test.sql | docker exec -i band-test psql -U postgres -v ON_ERROR_STOP=1
+          echo "GUNS_APPROVAL_OK"
       - name: Check practice and live entry with synthetic data
         working-directory: optional/band
         run: |

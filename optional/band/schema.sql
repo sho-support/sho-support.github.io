@@ -8,7 +8,8 @@ create table public.band_licenses (
  payment_ref text not null unique check (length(trim(payment_ref))>0),
  hp_until timestamptz,
  disabled_at timestamptz,
- check ((hp_id is null and paid_yen=4980 and hp_until is null) or
+ check ((site_id='guns-n-loses' and paid_yen=0 and hp_id is null and hp_until is null and payment_ref='internal:guns-n-loses') or
+ (hp_id is null and paid_yen=4980 and hp_until is null) or
  (hp_id is not null and hp_id=site_id and paid_yen=1980 and hp_until is not null and hp_until>paid_at))
 );
 alter table public.band_licenses enable row level security;
