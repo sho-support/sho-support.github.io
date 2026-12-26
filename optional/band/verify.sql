@@ -39,15 +39,15 @@ end $new$;
 set test.uid='00000000-0000-0000-0000-000000000001';
 insert into band_preferences values ('a',false);
 set test.uid='00000000-0000-0000-0000-000000000002';
-do $ begin
+do $$ begin
  assert (select count(*) from band_answers)=0;
  update band_preferences set attendance=true;assert not found;
  begin insert into band_answers(site_id,event_id,reply) select site_id,id,'未定' from band_events where site_id='a';raise exception 'disabled response';exception when insufficient_privilege then null;end;
-end $;
+end $$;
 set test.uid='00000000-0000-0000-0000-000000000001';
 insert into band_preferences values('a',true) on conflict(site_id) do update set attendance=excluded.attendance;
 set test.uid='00000000-0000-0000-0000-000000000002';
-do $ begin assert (select count(*) from band_answers where reply='参加')=1;end $;
+do $$ begin assert (select count(*) from band_answers where reply='参加')=1;end $$;
 reset role;
 update band_licenses set paid_at=now()-interval '2 years',hp_until=now()-interval '1 day' where site_id='a';
 insert into band_roster(site_id,user_id) values ('b','00000000-0000-0000-0000-000000000002');
