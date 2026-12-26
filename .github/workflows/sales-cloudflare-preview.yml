@@ -103,3 +103,23 @@ jobs:
             test-results/sales-cloudflare/package.json
             test-results/sales-cloudflare/live.json
           retention-days: 7
+
+  check-rendered-pages:
+    if: contains(github.event.head_commit.message, '[verify-sales-preview]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build-sales-cloudflare.mjs
+      - run: node sales-hosting/verify-closed-production.mjs
+        id: closed
+        continue-on-error: true
+      - run: |
+          npm install --prefix /tmp/page-check --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          /tmp/page-check/node_modules/.bin/playwright install chromium
+          NODE_PATH=/tmp/page-check/node_modules node sales-hosting/qa/all-pages.cjs
+      - if: steps.closed.outcome != 'success'
+        run: exit 1
