@@ -187,6 +187,15 @@ async function checkLiveArchive(browser) {
      const parts=(await page.locator('#pricing').screenshot({type:'jpeg',quality:80})).toString('base64').match(/.{1,4000}/g);
      parts.forEach((data,i)=>console.log('SHO_UI_IMAGE pricing-mobile '+i+'/'+parts.length+' '+data));
    }
+   const cards=await plans.locator('summary').evaluateAll(nodes=>nodes.map(n=>[n.offsetTop,n.innerText,n.scrollWidth<=n.clientWidth+1]));
+   check(cards.every(([y,label,fits])=>y===cards[0][0]&&label.includes('6,000円')&&fits),'Compare all annual fees in one row '+width);
+   for(const card of await plans.all()){
+     await card.locator('summary').click();
+     const rect=await card.locator('.plan-detail').boundingBox();
+     check(rect&&rect.x>=0&&rect.x+rect.width<=width+1&&rect.width>=Math.min(280,width-32),'Expanded plan fits '+width);
+     await card.locator('summary').click();
+   }
+   await page.locator('#updates .more>summary').first().click();
    const borders=await plans.evaluateAll(els=>els.map(el=>getComputedStyle(el).borderTopColor));
    check(borders.every(c=>c===borders[0]),'Price plan border colors equal on initial load');
    const updates=page.locator('.update-prices details.up');

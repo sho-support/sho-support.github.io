@@ -102,48 +102,76 @@ body .campaign{background:#e0f6f4!important}
 body .site-legal-nav{border-color:#d6e5eb}
 #pricing .wish{min-height:auto}
 @media(min-width:960px){#pricing .wish{min-height:4em}}
+</style><style>
+.quick{text-align:center;padding:20px 12px 8px;background:linear-gradient(#def5fa,#f5fbfe)}
+.quick h1{font:750 clamp(18px,5vw,34px)/1.45 var(--jp);letter-spacing:0;margin:0}
+.quick .entry-rate{display:inline-flex;align-items:center;font-weight:700;color:#006478;margin:0}
+.quick p,#updates p{font:400 15px/1.55 var(--jp);margin:0;color:#345469}
+#pricing{padding:8px 0 18px;scroll-margin-top:116px}
+#pricing .plans-accordion{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:start}
+#pricing .plan-drop{min-width:0;border:0;overflow:visible;background:transparent!important}
+#pricing .plan-drop>summary{display:flex;flex-direction:column;gap:4px;border:1px solid #add5e0;border-radius:12px;padding:14px 0 0;text-align:center;background:#fff;overflow:hidden}
+#pricing .wish,#pricing .plan-guide{display:block;margin:0;min-height:0;line-height:1.5;letter-spacing:0}
+#pricing .wish{font-size:clamp(13px,3.9vw,20px)}
+#pricing .plan-guide{font-size:clamp(12px,3.65vw,16px)}
+#pricing .plan-price{font:750 clamp(16px,4.7vw,32px)/1.5 system-ui;letter-spacing:-.04em;color:#00647a}
+#pricing .annual{font:500 clamp(13px,3.8vw,16px)/1.5 var(--jp);color:#335369}
+.fold{display:block;width:100%;color:#00657b;background:#e0f4f8;font:700 15px/44px var(--jp);margin-top:6px}
+.fold:after{content:" ﹀";font-size:12px}
+[open]>summary .fold{background:#00657b;color:#fff}
+[open]>summary .fold:after{content:" ︿"}
+#pricing .plan-detail{box-sizing:border-box;width:calc(300% + 12px);padding:16px;margin-top:8px;border-radius:14px;border:1px solid #95c8d7;background:white}
+#pricing .plan-drop:nth-child(2) .plan-detail{margin-left:calc(-100% - 6px)}
+#pricing .plan-drop:nth-child(3) .plan-detail{margin-left:calc(-200% - 12px)}
+#pricing .plan-detail p{margin:0;max-width:54em}
+#updates{padding:18px 0}
+#updates h2{font:700 21px/1.5 var(--jp);margin:0 0 4px}
+#updates .hero-note{font-size:15px!important}
+.paths{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.paths div{background:white;border-radius:12px;padding:clamp(8px,2.6vw,22px)}
+.paths b{font-size:clamp(13px,3.8vw,18px)}
+.paths strong{display:block;color:#00647a;font-size:clamp(17px,4.8vw,24px);margin:4px 0}
+#updates a{text-decoration:underline;color:#00556b}
+.more{border-top:1px solid #bddae3;margin-top:8px}
+.more>summary{cursor:pointer;font-weight:700;color:#005c70;padding:12px 0}
+@media(max-width:359px){#pricing .container{width:calc(100% - 12px)}.paths b{font-size:12px}}
 </style></head>
 <body>
 <header><div class="container head"><a class="logo" href="sho-support.html"><span class="mark"></span>SHO</a><a class="back" href="sho-support.html#support">← SUPPORT</a></div></header>
 <main>
-<section class="hero"><div class="container hero-grid">
-  <div class="hero-copy">
-    <p class="eyebrow">SHO WEB SUPPORT</p>
-    <h1><span class="hero-line">バンドやお店の</span><span class="hero-line"><em>ホームページ制作</em></span></h1>
-    <p class="hero-lead">写真と文章を送るだけ。デザインから公開までお任せください。</p>
-    <a class="entry-rate" href="#pricing"><strong>15,000円〜</strong>（税込）<span>3プランを比較 ↓</span></a>
-    <p class="rate-caption">標準URL・初年度の公開維持費込み。<br>2年目からは希望者のみ年6,000円（税込）。</p>
-    <div class="hero-note">全プラン 公開後30日間の無料調整付き</div>
-    <div class="actions"><a class="btn" href="website-template-preview.html?trial=1">ホームページを無料で試作 →</a><a class="btn ghost" href="website-order.html">無料で見積りを依頼 →</a></div>
-  </div>
-  <div class="browser">
-    <div class="browser-top"><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div><b>制作例　Guns N' Loses</b></div>
-    <a class="site-shot" href="index.html" aria-label="Guns N' Loses公式サイトのフルオーダー制作参考例を見る"><iframe src="index.html" title="Guns N' Loses フルオーダー制作参考例" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></a>
-    <a class="browser-link" href="index.html"><span><strong>フルオーダー制作例</strong></span><span>サイトを見る →</span></a>
-  </div>
-</div></section>
-
-<section class="section" id="pricing"><div class="container">
-  <div class="section-heading" role="heading" aria-level="2"><span class="heading-en">PRICE</span><span class="heading-jp">制作プラン</span></div><p class="sub">選ぶと詳細が開きます。料金は税込です。</p>
+<div class="quick"><h1>バンドやお店のホームページ制作</h1><a class="entry-rate" href="#pricing">制作プランを比較（税込）</a><p>初年度の公開費込み。2年目からはSHOで公開を続ける場合のみ年払い。</p></div><section class="section" id="pricing"><div class="container">
+  
   <div class="plans-accordion">
-    <details class="plan-drop">
-      <summary><span class="wish">SNSと連絡先をまとめたい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>ONE PAGE</small><strong>1ページ完結サイト</strong></span><span class="plan-price">¥15,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">活動紹介も連絡先も1ページに。</span></summary>
+    <details class="plan-drop" name="plans">
+      <summary><span class="wish">名刺代わり</span><span class="plan-guide">1ページ</span><span class="plan-price">¥15,000〜</span><span class="annual">2年目から<br>年6,000円</span><span class="fold">詳細</span></summary>
       <div class="plan-detail"><p>必要な情報を1ページに集約。名刺代わりの公式サイトを低予算で持ちたい方向けです。<strong>公開後30日間は、1ページ内の配置・色・文章・写真・リンクなどを無料調整できます。</strong></p><div class="chips"><span class="chip">1ページ完結</span><span class="chip">スマホ対応</span><span class="chip">SNS</span><span class="chip">問い合わせ</span></div><a class="pick-plan" href="website-order.html?plan=one#choose-plan">1ページの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button></div>
     </details>
-    <details class="plan-drop">
-      <summary><span class="wish">好きな見本から選びたい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>SEMI ORDER</small><strong>セミオーダーサイト</strong></span><span class="plan-price">¥22,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">写真・文章を差し替え。配色と配置は固定です。</span></summary>
+    <details class="plan-drop" name="plans">
+      <summary><span class="wish">見本から選ぶ</span><span class="plan-guide">セミオーダー</span><span class="plan-price">¥22,000〜</span><span class="annual">2年目から<br>年6,000円</span><span class="fold">詳細</span></summary>
       <div class="plan-detail"><p>完成形を見てテンプレートを選択し、写真・文章・ロゴ・リンクを差し替えます。<strong>配色と配置は固定</strong>です。公開後30日間は写真・文章・リンクなど、テンプレートの範囲内で無料調整に対応します。</p><div class="chips"><span class="chip">複数ページ相当</span><span class="chip">デザイン選択</span><span class="chip">ロゴ差し替え</span><span class="chip">写真差し替え</span></div>
         <div class="semi-template-link"><a href="website-templates.html">テンプレート一覧を見る →</a></div><a class="pick-plan" href="website-order.html?plan=semi#choose-plan">セミオーダーの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button>
       </div>
     </details>
-    <details class="plan-drop">
-      <summary><span class="wish">デザインから相談したい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>FULL ORDER</small><strong>フルオーダーサイト</strong></span><span class="plan-price">¥30,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">ライブ履歴やメンバー紹介も自由に構成。</span></summary>
+    <details class="plan-drop" name="plans">
+      <summary><span class="wish">自由に作る</span><span class="plan-guide">フルオーダー</span><span class="plan-price">¥30,000〜</span><span class="annual">2年目から<br>年6,000円</span><span class="fold">詳細</span></summary>
       <div class="plan-detail"><p><strong>骨格・ページ構成から自由に設計。</strong> 「次のライブを最初に見せたい」「メンバーごとにページを作りたい」など、ご希望に合わせます。公開後30日間は、当初の制作範囲内なら骨格の再調整や「入れ忘れていたページ」の追加相談まで無料で対応します。</p><div class="chips"><span class="chip">構成自由</span><span class="chip">デザイン自由</span><span class="chip">ギャラリー</span><span class="chip">LIVE</span><span class="chip">メンバー</span></div><div class="semi-template-link"><a href="index.html">フルオーダー制作参考例：Guns N' Losesを見る →</a></div><a class="pick-plan" href="website-order.html?plan=full#choose-plan">フルオーダーの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button></div>
     </details>
   </div>
-  <div class="actions"><button class="btn ghost" id="savePriceImage" type="button" hidden>料金表を画像で保存</button></div>
-  <p id="priceImageStatus" role="status"></p>
+
 </div></section>
+<section class="section alt" id="updates"><div class="container">
+<h2>公開後の更新プラン</h2><p class="hero-note">公開後30日間は制作範囲内の調整が無料です。</p>
+<div class="paths"><div><b>完成後はそのまま使う</b><strong>月額0円</strong><p>「都度払い」を選択。更新を頼んだときだけお支払い。</p></div>
+<div><b>定期的に更新を頼む</b><strong>月額7,000円</strong><p>「月額」を選択。写真や予定など月8回まで。</p></div></div>
+<p>公開維持費は別です。<a href="website-terms.html">公開終了時のファイル引き渡し</a></p>
+<details class="more"><summary>都度払いと月額の料金・内容</summary><div class="update-prices">
+    <details class="up"><summary><small>LIVE ONLY</small><b>LIVE更新</b><strong>¥1,000 / 回</strong></summary><div class="upcopy">LIVE / EVENT情報だけをまとめて更新します。1回の依頼で複数のLIVE追加も可能です。<ul><li>日付・時間・会場</li><li>イベント名・リンク</li><li>簡単な説明文</li></ul></div></details>
+    <details class="up"><summary><small>STANDARD</small><b>通常更新</b><strong>¥2,500 / 回</strong></summary><div class="upcopy">1回の依頼にLIVE・写真・文章・プロフィール・リンクなど複数の変更をまとめて送れます。<ul><li>写真の追加・削除</li><li>文章・プロフィール変更</li><li>YouTube / SNSリンク追加</li></ul>大量更新、新規ページ追加、大幅な構成変更は別途ご相談となります。</div></details>
+    <details class="up"><summary><small>MONTHLY</small><b>通常更新 月8回まで</b><strong>¥7,000 / 月</strong></summary><div class="upcopy">LIVE・写真・文章・リンクなどの通常更新を月8回まで依頼できます。1回の依頼に複数項目をまとめてOK。新規ページ追加・大幅な骨格変更・特殊機能は対象外です。未使用回数の翌月への繰越はありません。</div></details>
+  </div></details><details class="more"><summary>セミ・フルは通常更新が3か月無料</summary><div class="campaign"><strong>セミオーダー / フルオーダー購入で、更新3か月無料。</strong><p>公開記念キャンペーン。対象サイトは公開日から通常更新（月8回まで）が3か月無料。回数は日本時間の暦月単位で集計し、未使用分の翌月繰越はありません。無料期間の終了日は管理画面に常時表示。<em>終了後の自動有料化はありません。</em> キャンペーンは申込時にサイト上で表示されている方が対象で、予告なく変更・終了する場合があります。紹介制度は開始時に改めてご案内します。</p></div></details>
+  <div class="actions"><button class="btn ghost" id="savePriceImage" type="button" hidden>料金表を画像で保存</button></div>
+  <p id="priceImageStatus" role="status"></p></div></section>
+
 <!-- HOSTING_OFFER_START -->
 <section class="hosting-fee" data-hosting-offer="hosting-20261113" aria-label="サイト公開維持費">
 <h2>サイト公開維持費</h2>
@@ -158,7 +186,19 @@ body .site-legal-nav{border-color:#d6e5eb}
 <p>無料提供を含め、各ページの下部にSHO WEB SUPPORTの制作案内を1件掲載します。終了・引き渡しは<a href="website-terms.html">利用条件</a>をご確認ください。</p>
 </details>
 </section>
-<!-- HOSTING_OFFER_END -->
+<!-- HOSTING_OFFER_END --><section class="hero"><div class="container hero-grid">
+  <div class="hero-copy">
+    <p class="hero-lead">写真と文章を送るだけ。デザインから公開までお任せください。</p>
+    <div class="actions"><a class="btn" href="website-template-preview.html?trial=1">ホームページを無料で試作 →</a><a class="btn ghost" href="website-order.html">無料で見積りを依頼 →</a></div>
+  </div>
+  <div class="browser">
+    <div class="browser-top"><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div><b>制作例　Guns N' Loses</b></div>
+    <a class="site-shot" href="index.html" aria-label="Guns N' Loses公式サイトのフルオーダー制作参考例を見る"><iframe src="index.html" title="Guns N' Loses フルオーダー制作参考例" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></a>
+    <a class="browser-link" href="index.html"><span><strong>フルオーダー制作例</strong></span><span>サイトを見る →</span></a>
+  </div>
+</div></section>
+
+
 <section class="section alt"><div class="container">
   <div class="section-heading" role="heading" aria-level="2"><span class="heading-en">SERVICE</span><span class="heading-jp">制作の流れとデモ</span></div>
   <div class="links">
@@ -170,19 +210,6 @@ body .site-legal-nav{border-color:#d6e5eb}
 </div></section>
 
 
-
-<section class="section alt"><div class="container">
-  <div class="section-heading" role="heading" aria-level="2"><span class="heading-en">UPDATE</span><span class="heading-jp">公開後の更新料金</span></div>
-  <p class="sub">公開後30日間は、各プランの範囲内で無料調整できます。その後は、必要なときに1回ずつ依頼するか、月額プランを選べます。</p><div class="update-prices">
-    <details class="up"><summary><small>LIVE ONLY</small><b>LIVE更新</b><strong>¥1,000 / 回</strong></summary><div class="upcopy">LIVE / EVENT情報だけをまとめて更新します。1回の依頼で複数のLIVE追加も可能です。<ul><li>日付・時間・会場</li><li>イベント名・リンク</li><li>簡単な説明文</li></ul></div></details>
-    <details class="up"><summary><small>STANDARD</small><b>通常更新</b><strong>¥2,500 / 回</strong></summary><div class="upcopy">1回の依頼にLIVE・写真・文章・プロフィール・リンクなど複数の変更をまとめて送れます。<ul><li>写真の追加・削除</li><li>文章・プロフィール変更</li><li>YouTube / SNSリンク追加</li></ul>大量更新、新規ページ追加、大幅な構成変更は別途ご相談となります。</div></details>
-    <details class="up"><summary><small>MONTHLY</small><b>通常更新 月8回まで</b><strong>¥7,000 / 月</strong></summary><div class="upcopy">LIVE・写真・文章・リンクなどの通常更新を月8回まで依頼できます。1回の依頼に複数項目をまとめてOK。新規ページ追加・大幅な骨格変更・特殊機能は対象外です。未使用回数の翌月への繰越はありません。</div></details>
-  </div>
-</div></section>
-
-<section class="section"><div class="container">
-  <div class="campaign"><strong>セミオーダー / フルオーダー購入で、更新3か月無料。</strong><p>公開記念キャンペーン。対象サイトは公開日から通常更新（月8回まで）が3か月無料。回数は日本時間の暦月単位で集計し、未使用分の翌月繰越はありません。無料期間の終了日は管理画面に常時表示。<em>終了後の自動有料化はありません。</em> キャンペーンは申込時にサイト上で表示されている方が対象で、予告なく変更・終了する場合があります。紹介制度は開始時に改めてご案内します。</p></div>
-</div></section>
 
 <section class="section alt"><div class="container">
   <div class="section-heading" role="heading" aria-level="2"><span class="heading-en">WORKS</span><span class="heading-jp">Guns N’ Losesの制作例</span></div>
@@ -204,7 +231,7 @@ body .site-legal-nav{border-color:#d6e5eb}
 </main>
 <script>
 document.querySelectorAll('.close-plan').forEach(btn=>btn.addEventListener('click',()=>{
-  const d=btn.closest('details'); if(d){ d.open=false; d.scrollIntoView({behavior:'smooth',block:'center'}); }
+  const d=btn.closest('details'); if(d){ d.open=false; d.querySelector('summary').focus({preventScroll:true}); d.scrollIntoView({behavior:'smooth',block:'center'}); }
 }));
 </script>
 <script src="website-hosting-offer.js"></script>
