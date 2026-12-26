@@ -23,4 +23,5 @@ jobs:
         run: |
           npm install --prefix /tmp/band-qa --ignore-scripts --no-audit --no-fund playwright@1.56.1
           /tmp/band-qa/node_modules/.bin/playwright install chromium
+          node ../../scripts/install-qa-japanese-font.mjs
           NODE_PATH=/tmp/band-qa/node_modules node test.cjs
