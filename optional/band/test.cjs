@@ -57,5 +57,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await demo.locator('article ol li').textContent(),'Encore');
  await demo.reload();await demo.waitForSelector('[aria-current]');
  assert.equal(await demo.locator('article').count(),1);
+ await demo.click('#studios');
+ assert.equal(await demo.locator('#studioNames li').count(),2);
+ await demo.fill('#name','スタジオX');await demo.click('#add button');
+ await demo.getByText('スタジオ一覧（3）').waitFor();
+ await demo.click('[aria-current]');await demo.check('input[value="練習"]');
+ await demo.click('#editStudios');await demo.locator('#studioNames button').last().click();
+ assert.equal(await demo.inputValue('#studio'),'スタジオX');
+ await demo.click('#look');await demo.getByText('藤色').click();
+ const photo=await demo.evaluate(()=>document.createElement('canvas').toDataURL());
+ await demo.setInputFiles('#photo',{name:'sample.png',mimeType:'image/png',buffer:Buffer.from(photo.split(',')[1],'base64')});
+ await demo.waitForSelector('body.hasPhoto');await demo.click('#saveLook');
+ await demo.reload();await demo.waitForSelector('body.hasPhoto');
+ assert.equal(await demo.locator('#palette [aria-pressed=true]').textContent(),'藤色');
+ await demo.click('#look');await demo.click('#noPhoto');await demo.click('#saveLook');
+ await demo.reload();await demo.waitForSelector('[aria-current]');
+ assert.equal(await demo.locator('body.hasPhoto').count(),0);
+ assert.ok(await demo.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }finally{await b.close()}
 })()

@@ -23,11 +23,50 @@ input[type=radio]{width:20px;min-height:20px}
 #entry details{padding:0}
 #new{width:100%;background:#00697b;color:white;margin:10px 0}
 #status{color:#365360;font-size:14px}
+
+:root{--tone:#00677d;--paper:#e7f6fb}
+body{background:var(--paper);color:#183243}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--photo,none) center/cover;pointer-events:none}
+body.hasPhoto header,body.hasPhoto main,body.hasPhoto #status{background:#ffffffe3;border-radius:16px;padding:10px}
+body.hasPhoto main{background:color-mix(in srgb,var(--paper) 80%,transparent)}
+body.hasPhoto h1{margin:0}
+#calendar [aria-current]{border-color:var(--tone)}
+#calendar [aria-pressed=true],form button,#new,#saveLook{background:var(--tone);color:white}
+article:first-child{border-color:var(--tone)}
+button,input,select,textarea{color:var(--tone);border-color:color-mix(in srgb,var(--tone) 45%,white)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.tools button{font-weight:700;padding:8px 2px;font-size:14px}
+dialog{width:min(420px,94vw);border:0;padding:18px;border-radius:18px;color:inherit;max-height:88dvh}
+dialog::backdrop{background:#10243180}
+dialog header{padding:0!important}
+#studioNames{list-style:none;padding:0}
+#studioNames li{padding:10px 0;border-bottom:1px solid #dce7ea;overflow-wrap:anywhere}
+#studioNames button{width:100%;text-align:left}
+#palette{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#palette button{color:var(--swatch);font-weight:700;border:2px solid transparent;background:var(--tint)}
+#palette button[aria-pressed=true]{border-color:currentColor}
+#palette button[aria-pressed=true]:before{content:"✓ "}
+#sample{height:90px;background:var(--paper) center/cover;border-radius:10px;margin:8px 0}
+#saveLook{width:100%;margin-top:8px}
+#editStudios{margin:0 0 10px}
+#lookMessage,#roomNotice{font-size:14px;color:#744009}
 </style>
 <header><h1>バンドの予定</h1><button id="logout">ログアウト</button></header>
 <p id="status" role="status">ログインを確認中…</p>
 <main hidden>
 <small>メンバー限定 ・ 日本時間<br>ここでの編集は無料。HPの更新回数には含みません。</small>
+<nav class="tools" aria-label="カレンダーの設定"><button id="studios">スタジオ一覧</button><button id="look">表示設定</button></nav>
+<dialog id="rooms" aria-labelledby="roomTitle">
+<header><h2 id="roomTitle">いつものスタジオ</h2><button id="roomClose">閉じる</button></header>
+<p id="roomNotice" role="status"></p><ul id="studioNames"></ul>
+<form id="add"><label>新しいスタジオ名<input id="name" required maxlength="80" placeholder="例　スタジオ仙台"></label><button>＋ スタジオを登録</button></form></dialog>
+<dialog id="settings" aria-labelledby="styleTitle">
+<header><h2 id="styleTitle">表示設定</h2><button id="cancelLook">閉じる</button></header>
+<p>カレンダーの色</p><div id="palette"></div>
+<label>背景写真<input type="file" accept="image/jpeg,image/png,image/webp" id="photo"></label>
+<div id="sample"></div><button id="noPhoto">写真を外す</button>
+<p><small>設定と写真はこのブラウザだけに保存されます。メンバーには共有されません。</small></p>
+<div role="status" id="lookMessage"></div><button id="saveLook">この設定で保存</button></dialog>
 <div class="month"><button id="prev">前月</button><h2 id="month" aria-live="polite"></h2><button id="next">翌月</button></div>
 <div id="calendar"></div>
 <h2 id="chosen"></h2>
@@ -41,20 +80,20 @@ input[type=radio]{width:20px;min-height:20px}
 <label>日付<input required type="date" id="day"></label>
 <div id="live"><label>ライブ会場<input id="venue" maxlength="80" required></label></div>
 <div id="practice"><label>スタジオ<select id="studio" required></select></label>
-<label>部屋名<input id="room" maxlength="80" placeholder="例　Bスタジオ"></label></div>
+<button id="editStudios" type="button">一覧から選ぶ・新規登録</button><label>部屋名<input id="room" maxlength="80" placeholder="例　Bスタジオ"></label></div>
 <label>開始時間<input required type="time" id="time"></label>
 <label>備考（任意）<textarea rows="3" id="notes" maxlength="1000"></textarea></label>
 <details id="set"><summary>セットリスト（任意）</summary><div id="songs"></div><button type="button" id="extra">＋ 曲を追加</button></details>
 <button>保存する</button></div></form>
 <button id="reset">キャンセル</button></div>
-<details id="rooms"><summary>いつものスタジオを追加</summary><form id="add"><label>スタジオ名<input id="name" required maxlength="80"></label><button>登録する</button></form></details></section></main>
+</section></main>
 <script type="module">
 import {websiteSupabase as db,requireWebsiteSession} from '/website-client.js';
 const $=s=>document.querySelector(s),site_id=new URLSearchParams(location.search).get('site');
 const stamp=t=>new Date(Date.parse(t)+32400000).toISOString();
 const today=stamp(new Date().toISOString()).slice(0,10);
 let selected=today,events=[],edit=null,writer=false,user,seq=0,busy=false;
-function clear(){seq++;$('main').hidden=true;events=[];for(const id of ['list','calendar','studio','songs'])$('#'+id).replaceChildren();$('#event').reset();$('#add').reset()}
+function clear(){$('#settings').close();$('#rooms').close();saved={color:0,photo:''};drawLook(saved);$('#studioNames').replaceChildren();seq++;$('main').hidden=true;events=[];for(const id of ['list','calendar','studio','songs'])$('#'+id).replaceChildren();$('#event').reset();$('#add').reset()}
 function failed(){clear();$('#status').textContent='予定を表示できません。参加登録と通信状態を確認して再読み込みしてください。'}
 async function read(q){const {data,error}=await q;if(error)throw error;return data}
 $('#logout').onclick=async()=>{clear();const {error}=await db.auth.signOut({scope:'local'});if(error)return failed();location.replace('/website-login.html')};
@@ -74,7 +113,7 @@ function mode(){
  $('#fields').hidden=false;$('#practice').hidden=$('#studio').disabled=live;
  $('#live').hidden=$('#venue').disabled=$('#set').hidden=!live;
  $('#notes').placeholder=live?'集合時間や持ち物など':'練習する曲や確認事項など';
- if(!live&&!$('#studio').options[0]?.value)$('#rooms').open=true
+ if(!live&&!$('#studio').options[0]?.value)showRooms()
 }
 document.querySelectorAll('[name=kind]').forEach(r=>r.onchange=mode);
 function close(){edit=null;$('#entry').hidden=true;$('#new').hidden=false;$('#event').reset();$('#fields').hidden=true;$('#set').open=false}
@@ -91,6 +130,70 @@ function openForm(e){
  $('#entry').scrollIntoView({block:'nearest'})
 }
 $('#new').onclick=()=>openForm();
+
+function roomList(){
+ const names=[...$('#studio').options].map(o=>o.value).filter(Boolean);
+ $('#studios').textContent='スタジオ一覧（'+names.length+'）';
+ $('#studioNames').replaceChildren();$('#add').hidden=!writer;
+ const picking=writer&&!$('#entry').hidden&&!$('#fields').hidden&&!$('#practice').hidden;
+ $('#roomNotice').textContent=names.length?(picking?'タップして練習場所を選択':'登録済みのスタジオ'):'まだ登録されていません。';
+ for(const name of names){
+  const li=add($('#studioNames'),'li',picking?'':name);
+  if(picking)add(li,'button',name).onclick=()=>{$('#studio').value=name;$('#rooms').close()}
+ }
+}
+function showRooms(){roomList();$('#rooms').showModal()}
+$('#studios').onclick=$('#editStudios').onclick=showRooms;
+$('#roomClose').onclick=()=>$('#rooms').close();
+const colors=[['空色','#00677d','#e7f6fb'],['ミント','#18614d','#e3f5ed'],['藤色','#604595','#f0ebfc'],['桜色','#903860','#fcebf2'],['砂色','#784728','#fbf1df'],['グレー','#374754','#e9edf0']];
+let saved={color:0,photo:''},draft={},prefKey='',photoSeq=0;
+function drawLook(v){
+ const [,tone,paper]=colors[v.color];
+ const root=document.documentElement.style;
+ root.setProperty('--tone',tone);root.setProperty('--paper',paper);
+ const url=v.photo?'url("'+v.photo+'")':'none';
+ root.setProperty('--photo',url);document.body.classList.toggle('hasPhoto',!!v.photo);
+ $('#sample').style.backgroundImage=url;$('#noPhoto').hidden=!v.photo;
+ [...$('#palette').children].forEach((el,i)=>el.setAttribute('aria-pressed',i===v.color))
+}
+function restoreLook(){
+ const key='sho:calendar:v1:'+JSON.stringify([site_id,user]);
+ if(key===prefKey)return;
+ prefKey=key;
+ try{
+  const v=JSON.parse(localStorage.getItem(key));
+  if(v&&Number.isInteger(v.color)&&colors[v.color]&&typeof v.photo==='string'&&(!v.photo||/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(v.photo)))saved=v
+ }catch{}
+ drawLook(saved)
+}
+colors.forEach(([name,tone,paper],i)=>{
+ const btn=add($('#palette'),'button',name);
+ btn.style.setProperty('--swatch',tone);btn.style.setProperty('--tint',paper);
+ btn.onclick=()=>{draft.color=i;drawLook(draft)}
+});
+$('#look').onclick=()=>{draft={...saved};drawLook(draft);$('#lookMessage').textContent='';$('#settings').showModal()};
+$('#cancelLook').onclick=()=>$('#settings').close();
+$('#settings').onclose=()=>{photoSeq++;$('#photo').value='';$('#saveLook').disabled=false;drawLook(saved)};
+$('#noPhoto').onclick=()=>{photoSeq++;draft.photo='';$('#photo').value='';$('#lookMessage').textContent='';$('#saveLook').disabled=false;drawLook(draft)};
+$('#photo').onchange=async()=>{
+ const file=$('#photo').files[0];if(!file)return;
+ const seq=++photoSeq;$('#saveLook').disabled=true;$('#lookMessage').textContent='写真を準備中…';
+ try{
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20000000)throw Error();
+  const img=await createImageBitmap(file);
+  if(seq!==photoSeq){img.close();return}
+  const scale=Math.min(1,1280/Math.max(img.width,img.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close();
+  draft.photo=canvas.toDataURL('image/jpeg',.78);drawLook(draft);$('#lookMessage').textContent=''
+ }catch{if(seq===photoSeq)$('#lookMessage').textContent='20MB以下のJPEG・PNG・WebPを選んでください。'}
+ finally{if(seq===photoSeq)$('#saveLook').disabled=false}
+};
+$('#saveLook').onclick=()=>{
+ try{localStorage.setItem(prefKey,JSON.stringify(draft));saved={...draft};$('#settings').close()}
+ catch{$('#lookMessage').textContent='保存できません。ブラウザの保存設定や空き容量をご確認ください。'}
+};
+
 function render(){
  const [y,m,d]=selected.split('-').map(Number),cal=$('#calendar');
  $('#month').textContent=y+'年'+m+'月';cal.replaceChildren();
@@ -145,8 +248,8 @@ async function load(date){
  if(tick!==seq)return;
  manager=roster.can_edit;writer=manager||roster.can_post;$('#editor').hidden=!writer;
  $('#studio').replaceChildren(...rooms.map(r=>new Option(r.name,r.name)));
- if(!rooms.length)$('#studio').append(new Option('下からスタジオを追加',''));
- selected=date;events=rows;close();render();$('main').hidden=false;
+ if(!rooms.length)$('#studio').append(new Option('スタジオを登録してください',''));
+ selected=date;events=rows;close();roomList();restoreLook();render();$('main').hidden=false;
  $('#status').textContent=writer?'日付を選んで予定を登録・確認できます。':'日付を選ぶと予定を確認できます。'
 }
 async function save(q,date){
@@ -160,7 +263,7 @@ $('#add').onsubmit=async e=>{
  try{
   await read(db.from('band_studios').insert({site_id,name}).select().single());
   if(!$('#studio').options[0]?.value)$('#studio').replaceChildren();
-  $('#studio').append(new Option(name,name));$('#studio').value=name;$('#name').value='';$('#rooms').open=false
+  $('#studio').append(new Option(name,name));$('#studio').value=name;$('#name').value='';roomList();$('#rooms').close();$('#status').textContent=name+' を登録しました。'
  }catch{alert('スタジオ名が重複していないか確認してください。')}finally{busy=false}
 };
 $('#event').onsubmit=e=>{
