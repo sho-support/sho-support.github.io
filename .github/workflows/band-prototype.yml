@@ -18,6 +18,11 @@ jobs:
           trap 'docker stop band-test' EXIT
           for i in {1..40}; do docker exec band-test pg_isready -U postgres -h 127.0.0.1 && break; sleep 1; done
           cat fixture.sql schema.sql verify.sql | docker exec -i band-test psql -U postgres -v ON_ERROR_STOP=1
+          docker exec -i band-test psql -U postgres -v ON_ERROR_STOP=1 < shared.sql
+          docker exec band-test createdb -U postgres restored
+          docker exec band-test pg_dump -U postgres -Fc postgres | docker exec -i band-test pg_restore -U postgres -d restored --exit-on-error
+          docker exec -i band-test psql -U postgres -d restored -v ON_ERROR_STOP=1 < restored.sql
+          echo "RESTORE_AND_SHARING_OK"
       - name: Check practice and live entry with synthetic data
         working-directory: optional/band
         run: |

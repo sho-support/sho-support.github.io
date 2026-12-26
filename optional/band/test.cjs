@@ -2,6 +2,24 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const b=await chromium.launch();
  try{
+ const guest=await b.newPage();
+ guest.setDefaultTimeout(8000);
+ await guest.route('**/*',r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/website-client.js')return r.fulfill({contentType:'application/javascript',path:'../../website-client.js'});
+  if(path==='/website-config.js')return r.fulfill({contentType:'application/javascript',body:"export const SUPABASE_URL='https://example.invalid',SUPABASE_PUBLISHABLE_KEY='test'"});
+  if(path.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:`
+   export class FunctionsHttpError{} export class FunctionsFetchError{} export class FunctionsRelayError{}
+   export const createClient=()=>({auth:{onAuthStateChange(){},getSession:async()=>({data:{session:null}})}});`});
+  if(path==='/website-login.html')return r.fulfill({contentType:'text/html',body:'Login'});
+  return r.fulfill({contentType:'text/html',path:'index.html'});
+ });
+ const destination='https://band.invalid/calendar?site=a';
+ await guest.goto(destination,{waitUntil:'commit'});
+ await guest.waitForURL('**/website-login.html?**');
+ assert.equal(new URL(guest.url()).searchParams.get('next'),destination);
+ await guest.close();
+ console.log('GUEST_REDIRECT_OK');
  const p=await b.newPage({viewport:{width:320,height:800}});
  await p.route('**/*',r=>r.request().url().includes('website-client.js')?r.fulfill({contentType:'application/javascript',body:`
  export const requireWebsiteSession=async()=>({user:{id:'self'}});
