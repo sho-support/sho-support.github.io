@@ -88,3 +88,57 @@ begin
 end
 $extend$;
 revoke all on function public.extend_band_contract(text,timestamptz) from public,anon,authenticated;
+
+-- Band-only fields; no automatic sync with the public site.
+alter table public.band_events
+ add column live_name text not null default '' check(length(live_name)<=100),
+ add column durations integer[] not null default '{}',
+ add column gaps integer[] not null default '{}',
+ add column slot integer check(slot between 1 and 1440),
+ add column cost integer check(cost between 0 and 99999999),
+ add column people integer check(people between 1 and 999),
+ add column changed_at timestamptz not null default clock_timestamp(),
+ add unique(site_id,id),
+ add check(cost is null or people is not null),
+ add check(0<=all(durations) and 0<=all(gaps)),
+ add check((kind='ライブ' and cost is null and people is null) or
+ (kind='練習' and live_name='' and slot is null and cardinality(durations)=0 and cardinality(gaps)=0));
+grant insert(live_name,durations,gaps,slot,cost,people),update(live_name,durations,gaps,slot,cost,people) on public.band_events to authenticated;
+create function public.band_touch() returns trigger language plpgsql set search_path='' as $touch$
+begin new.changed_at=clock_timestamp(); return new; end $touch$;
+create trigger mark_change before update on public.band_events for each row execute function public.band_touch();
+alter table public.band_roster add column nickname text not null default '' check(length(nickname)<=32);
+grant update(nickname) on public.band_roster to authenticated;
+create policy nickname on public.band_roster for update to authenticated
+ using(user_id=auth.uid() and public.band_active(site_id)) with check(user_id=auth.uid() and public.band_active(site_id));
+create function public.band_members(workspace text) returns table(user_id uuid,nickname text,hp boolean)
+ language sql stable security definer set search_path='' as $people$
+ select r.user_id,coalesce(nullif(trim(r.nickname),''),'メンバー'||row_number() over(order by r.user_id)),l.hp_id is not null
+ from public.band_roster r join public.band_licenses l using(site_id)
+ where r.site_id=workspace and public.band_active(workspace)
+$people$;
+revoke all on function public.band_members(text) from public,anon;
+grant execute on function public.band_members(text) to authenticated;
+create table public.band_repertoire(
+ site_id text references public.band_licenses(site_id) on delete cascade,
+ title text check(length(trim(title)) between 1 and 120),
+ seconds integer not null check(seconds between 0 and 86399),
+ primary key(site_id,title)
+);
+create table public.band_answers(
+ site_id text not null,event_id uuid not null,user_id uuid not null default auth.uid(),
+ reply text not null check(reply in ('参加','未定','欠席')),
+ primary key(event_id,user_id),
+ foreign key(site_id,user_id) references public.band_roster(site_id,user_id) on delete cascade,
+ foreign key(site_id,event_id) references public.band_events(site_id,id) on delete cascade
+);
+alter table public.band_repertoire enable row level security;
+alter table public.band_answers enable row level security;
+revoke all on public.band_answers,public.band_repertoire from public,anon,authenticated;
+grant select,insert,update,delete on public.band_answers,public.band_repertoire to authenticated;
+create policy read_band on public.band_repertoire for select to authenticated using(public.band_active(site_id));
+create policy edit_library on public.band_repertoire for all to authenticated using
+ (site_id in(select site_id from public.band_roster where can_edit or can_post));
+create policy read_band on public.band_answers for select to authenticated using(public.band_active(site_id));
+create policy answer_self on public.band_answers for all to authenticated using
+ (public.band_active(site_id) and user_id=auth.uid()) with check(public.band_active(site_id) and user_id=auth.uid());
