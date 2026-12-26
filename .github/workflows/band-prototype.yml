@@ -11,6 +11,15 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
+      - name: Read public login capabilities without sending mail
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './website-config.js';
+          const r=await fetch(SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:SUPABASE_PUBLISHABLE_KEY}});
+          const d=await r.json();
+          console.log('Login capabilities',r.status,d.disable_signup,d.external?.email,d.mailer_autoconfirm);
+          NODE
       - name: Exercise roster isolation on a disposable database
         working-directory: optional/band
         run: |
