@@ -1,0 +1,85 @@
+name: Sales journey verification
+on:
+  push:
+    branches: [architecture/sales-cloudflare]
+    paths: ['.github/workflows/sales-journey-qa.yml']
+permissions:
+  contents: read
+jobs:
+  publication-database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hosting_qa
+          POSTGRES_PASSWORD: synthetic-ci-password-only
+          POSTGRES_DB: sho_hosting_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hosting_qa -d sho_hosting_qa"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: customer-hosting-v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: customer-hosting-v2/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify RPCs and privileges on disposable PostgreSQL 17
+        env:
+          HOSTING_QA_DATABASE_URL: postgres://hosting_qa:synthetic-ci-password-only@127.0.0.1:5432/sho_hosting_qa
+          HOSTING_QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: npm run test:db
+      - name: Verify the order journey and simultaneous update requests on PostgreSQL 17
+        env:
+          HOSTING_QA_DATABASE_URL: postgres://hosting_qa:synthetic-ci-password-only@127.0.0.1:5432/sho_hosting_qa
+        run: node --experimental-vm-modules --test tests/hosting-routes.integration.mjs
+  sales-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: customer-hosting-v2/package-lock.json
+      - run: npm ci --prefix customer-hosting-v2 --ignore-scripts --no-audit --no-fund
+      - name: Install isolated browser test tools
+        run: npm install --prefix /tmp/sho-browser-qa --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Install Chromium
+        # ubuntu-24.04 already supplies the browser runtime libraries. Avoid apt font-mirror failures.
+        run: /tmp/sho-browser-qa/node_modules/.bin/playwright install chromium
+      - name: Verify Japanese glyphs are available before capturing layouts
+        run: node scripts/install-qa-japanese-font.mjs
+      - name: Check sales pages at the six required viewport widths
+        env:
+          NODE_PATH: /tmp/sho-browser-qa/node_modules
+          QA_SCREENSHOTS_DIR: /tmp/sho-browser-screenshots
+          SHO_DELIVERY_FIXTURES_DIR: /tmp/sho-delivery-fixtures
+          QA_INLINE_SCREENSHOTS: 'false'
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/sho-sales-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          failures=0
+          for suite in smoke order-lifecycle hosting-ui intake-materials contract-ui hosting-fees password-ui; do
+            if timeout 105 node tests/website-$suite.cjs; then echo "PASS $suite"; else echo "FAIL $suite"; failures=1; fi
+          done
+          node --experimental-vm-modules --test customer-hosting-v2/tests/hosting-routes.integration.mjs
+          node tests/website-delivery-ui.cjs
+          exit "$failures"
+      - name: Keep rendered screenshots for visual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-hosting-sales-regression
+          path: /tmp/sho-browser-screenshots
+          retention-days: 3
