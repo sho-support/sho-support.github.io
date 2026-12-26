@@ -9,8 +9,8 @@ body{padding:12px}button{touch-action:manipulation}
 #calendar button{padding:3px 0;min-height:56px;font-size:16px;line-height:1.3;border-color:#d2e4e9;color:#153a49}
 #calendar [aria-current]{border:2px solid #00758b}
 #calendar [aria-pressed=true]{background:#00576b;color:white}
-#calendar span{display:block;border-radius:4px;background:#d2f4ed;color:#074c47;font:700 11px/1.65 system-ui}
-#calendar .gig{background:#ffe6cb;color:#733805}
+#calendar span{display:block;border-radius:4px;background:#e6efff;color:#114eaa;font:700 11px/1.65 system-ui}
+#calendar .gig{background:#ffe9eb;color:#b31a36}
 #editor,#list,#chosen{scroll-margin-top:10px}
 #chosen{margin-top:16px}
 #event fieldset{border:0;padding:0;display:flex;gap:10px}
@@ -50,6 +50,21 @@ dialog header{padding:0!important}
 #saveLook{width:100%;margin-top:8px}
 #editStudios{margin:0 0 10px}
 #lookMessage,#roomNotice{font-size:14px;color:#744009}
+
+#list{background:white;border-radius:12px;overflow:hidden;margin-top:7px}
+#list article,#list details{margin:0;padding:0;border:0;border-radius:0}
+#list article+article{border-top:1px solid #e3e9ef}
+#list summary{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) 12px;align-items:center;gap:clamp(5px,2vw,14px);padding:0 9px;font-size:14px;line-height:1.4;list-style:none;min-height:44px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#list summary::-webkit-details-marker{display:none}
+#list summary:after{content:'';width:6px;height:6px;border:solid #486171;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#list [open] summary:after{transform:rotate(225deg)}
+#list .gig{color:#b31a36}
+#list .practice{color:#114eaa}
+#list .venue{overflow:hidden;text-overflow:ellipsis;font-weight:400}
+#list .body,#list>p{padding:8px 12px 12px;font-size:15px;overflow-wrap:anywhere}
+#list h3,#list p,#list ol{font-size:15px;margin:6px 0}
+#list button{margin:8px 8px 0 0}
+@media(max-width:355px){#list summary{font-size:13px;padding:0 6px;gap:5px}}
 </style>
 <header><h1>バンドの予定</h1><button id="logout">リセット</button></header>
 <p id="status" role="status">カレンダーを準備中…</p>
@@ -74,7 +89,7 @@ dialog header{padding:0!important}
 <section id="editor" hidden>
 <button id="new">＋ 予定を追加</button>
 <div id="entry" hidden>
-<form id="event">
+<form id="event"><h2 id="entryDate"></h2>
 <fieldset><legend>予定の種類</legend><label><input type="radio" name="kind" value="ライブ" required>ライブ</label><label><input type="radio" name="kind" value="練習">練習</label></fieldset>
 <div id="fields" hidden>
 <label>日付<input required type="date" id="day"></label>
@@ -123,6 +138,7 @@ function close(){edit=null;$('#entry').hidden=true;$('#new').hidden=false;$('#ev
 $('#reset').onclick=close;
 function openForm(e){
  close();edit=e?.id||null;$('#entry').hidden=false;$('#new').hidden=true;
+ $('#entryDate').textContent=Number(selected.slice(5,7))+'月'+Number(selected.slice(8,10))+'日'+(e?'の予定を変更':'の予定を追加');
  $('#day').value=selected;$('#songs').replaceChildren();
  for(let i=0;i<Math.max(3,e?.songs?.length||0);i++)song(e?.songs?.[i]||'');
  if(e){
@@ -130,7 +146,7 @@ function openForm(e){
   $(e.kind==='練習'?'#studio':'#venue').value=e.place;$('#room').value=e.room||'';$('#notes').value=e.notes;
   $('#set').open=!!e.songs?.length
  }
- $('#entry').scrollIntoView({block:'nearest'})
+ $('#entry').scrollIntoView({block:'start'})
 }
 $('#new').onclick=()=>openForm();
 
@@ -210,27 +226,39 @@ function render(){
   for(const k of ['ライブ','練習'])if(rows.some(e=>e.kind===k))add(btn,'span',k).className=k==='ライブ'?'gig':'';
   btn.onclick=()=>{
    if(!leave())return;selected=date;close();render();
+   const first=$('#list article[data-date="'+date+'"] details');
+   if(first)first.open=true;
    if(writer)openForm();
-   $('#chosen').scrollIntoView({block:'start'})
+   else (first||$('#chosen')).scrollIntoView({block:'nearest'})
   }
  }
- $('#chosen').textContent=m+'月'+d+'日（'+'日月火水木金土'[new Date(y,m-1,d).getDay()]+'）';
+ const monthRows=events.filter(e=>stamp(e.starts_at).slice(0,7)===selected.slice(0,7))
+  .sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
+ $('#chosen').textContent=m+'月の予定（'+monthRows.length+'件）';
+ $('#new').textContent='＋ '+m+'月'+d+'日の予定を追加';
  const list=$('#list');list.replaceChildren();
- for(const e of events.filter(e=>stamp(e.starts_at).startsWith(selected))){
-  const card=add(list,'article','');
-  add(card,'b',stamp(e.starts_at).slice(11,16)+'　'+e.kind);
-  add(card,'h2',[e.place,e.room].filter(Boolean).join(' ・ '));
-  if(e.notes)add(card,'p',e.notes);
+ for(const e of monthRows){
+  const local=stamp(e.starts_at),date=local.slice(0,10);
+  const weekday='日月火水木金土'[new Date(local).getUTCDay()];
+  const card=add(list,'article','');card.dataset.date=date;
+  const detail=add(card,'details',''),row=add(detail,'summary','');
+  add(row,'span',local.slice(8,10)+'('+weekday+')');
+  add(row,'time',local.slice(11,16)).dateTime=e.starts_at;
+  add(row,'b',e.kind).className=e.kind==='ライブ'?'gig':'practice';
+  add(row,'span',e.place).className='venue';
+  const body=add(detail,'div','');body.className='body';
+  add(body,'strong',[e.place,e.room].filter(Boolean).join(' ・ '));
+  if(e.notes)add(body,'p',e.notes);
   if(e.songs?.length){
-   const section=add(card,'details','');add(section,'summary','セットリスト（'+e.songs.length+'曲）');
-   const ol=add(section,'ol','');e.songs.forEach(title=>add(ol,'li',title))
+   add(body,'h3','セットリスト（'+e.songs.length+'曲）');
+   const ol=add(body,'ol','');e.songs.forEach(title=>add(ol,'li',title))
   }
   if(manager||(writer&&e.author===user)){
-   add(card,'button','変更').onclick=()=>{if(leave())openForm(e)};
-   add(card,'button','削除').onclick=()=>{if(leave()&&confirm(selected+' '+e.place+' の予定を削除しますか？'))save({remove:e.id},selected)}
+   add(body,'button','変更').onclick=()=>{if(leave()){selected=date;render();openForm(e)}};
+   add(body,'button','削除').onclick=()=>{if(leave()&&confirm(date+' '+e.place+' の予定を削除しますか？'))save({remove:e.id},date)}
   }
  }
- if(!list.children.length)add(list,'p','この日の予定はありません。')
+ if(!list.children.length)add(list,'p','この月の予定はありません。')
 }
 let manager=false;
 function leave(){return !busy&&($('#entry').hidden||$('#fields').hidden||confirm('入力中の内容を破棄しますか？'))}
