@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: 51f1731f815c142cb72d4b016dd032ddccaa706e
+          ref: 57c72aaa13d4e684025f380a1e9c8e6352ff7ee5
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -230,6 +230,10 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_story_offer_expiry.js
+      - name: Verify contextual unit-price preset and QA measurement safeguards
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
+        run: node portal-tools/test_weekly_measurement_20261227.js
       - name: Verify API credentials and require a new, isolated Worker
         run: |
           node --input-type=module <<'JS'
@@ -343,6 +347,10 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_ucc_20261225.js --public
+      - name: Verify public contextual unit-price preset and QA measurement safeguards
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
+        run: node portal-tools/test_weekly_measurement_20261227.js --public
       - name: Inspect rendered photos, ratings and mobile overflow
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
