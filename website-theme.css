@@ -137,5 +137,20 @@ input,textarea,select,button{font-family:var(--jp)}
 .hosting-fee.hosting-fee p,.hosting-fee.hosting-fee small,.notice,.planbody,.answer,.item p,.note,.sub,.opdetail{font-size:max(15px,.95rem)!important;line-height:1.8!important}
 .hosting-fee.hosting-fee small{font-size:14px!important}
 :focus-visible{outline:3px solid #e9bc70;outline-offset:3px}
-/* Public hosting fee: generated amounts stay visible without JavaScript. */
-.hosting-fee{box-sizing:border-box;width:min(calc(100% - 24px),1060px);margin:24px auto;padding:20px;border:1px solid #a77d3e;border-radius:14px;background:#15120e;color:#f3ece0;font-size:.85rem;line-height:1.9;overflow-wrap:anywhere}.hosting-fee h2{margin:0 0 10px;font:700 1.15rem/1.5 sans-serif;color:#fff}.hosting-fee p{margin:8px 0}.hosting-fee strong,.hosting-fee a{color:#f2c684}.hosting-fee-price strong{display:block;font-size:1.2rem}.hosting-fee small{display:block;color:#d3c5ae;font-size:.75rem}.hosting-fee a{text-decoration:underline}@media(max-width:430px){.hosting-fee{padding:16px;font-size:.78rem}.hosting-fee-price strong{font-size:1.07rem}}
+/* Public hosting fee */
+section.hosting-fee{box-sizing:border-box;width:min(calc(100% - 32px),1060px);margin:28px auto;padding:clamp(16px,3vw,32px);border:1px solid #bfdee6;border-radius:14px;background:#edf9fc;color:#163748;text-align:left;overflow-wrap:anywhere;font:400 16px/1.65 var(--jp,system-ui)}
+section.hosting-fee h2{margin:0 0 12px;color:#163748;font:700 20px/1.5 var(--jp,system-ui);text-shadow:none}
+section.hosting-fee dl{margin:0 0 12px}
+section.hosting-fee dl div{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap;padding:5px 0}
+section.hosting-fee dt{width:5em;color:#405c6d;font-size:15px}
+section.hosting-fee dd{margin:0;font-weight:600}
+section.hosting-fee strong,section.hosting-fee a{color:#00647a;text-shadow:none}
+section.hosting-fee a{text-decoration:underline;text-underline-offset:3px}
+section.hosting-fee p{color:#25495a!important;margin:4px 0}
+section.hosting-fee details{border:0;border-top:1px solid #b8dce3;margin:14px 0 0;padding:0;background:transparent!important;border-radius:0!important;color:#163748}
+section.hosting-fee summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;color:#005d72;padding:14px 0 0;min-height:44px;list-style:none}
+section.hosting-fee summary::-webkit-details-marker{display:none}
+section.hosting-fee summary::after{content:"＋";font-size:20px}
+section.hosting-fee details[open] summary::after{content:"−"}
+section.hosting-fee details p{margin:14px 0 0}
+@media(max-width:520px){section.hosting-fee dl div{display:block}section.hosting-fee dd strong{font-size:clamp(15px,4.6vw,18px)}}

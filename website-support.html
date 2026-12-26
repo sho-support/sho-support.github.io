@@ -80,6 +80,28 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
 #pricing summary:focus-visible{outline:2px solid #edc785;outline-offset:-4px}
 @media(min-width:960px){#pricing .plans-accordion{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:16px}#pricing .wish{min-height:6.2em;display:flex;flex-direction:column;justify-content:space-between}}
 @media(max-width:480px){#pricing .plan-drop>summary{padding:14px 16px}}
+</style><style>
+html:root{--orange:#00768c!important;--orange2:#00657b!important;--line:#cce3ec!important;--soft:#354f61!important;--muted:#426174!important;background:#f5fbfe}
+html body{color:#142f43!important;background:#f5fbfe!important}
+body header{background:#fff!important;box-shadow:none;border-bottom:1px solid #dcebf1!important}
+body .mark{background:#0098ad!important;box-shadow:6px 0 #bae7ed!important}
+body .hero{background:linear-gradient(115deg,#effaff,#e1f7f6)}
+body .hero-copy:before{display:none}
+body .hero-copy .eyebrow,body .section-heading .heading-en,body .hero-copy .hero-note,.entry-rate span,.entry-rate strong,.pick-plan,.example a,#pricing .wish span,#pricing .plan-head strong{color:#00657b!important}
+body .section-heading .heading-jp,.entry-rate,#pricing .wish,body .logo{color:#142f43}
+body .back,#pricing .plan-guide,body footer,body .site-legal-nav a{color:#395b70}
+body :is(h1,.title,.campaign strong,.price h3,.yen,.up strong,.example strong){text-shadow:none}
+body .btn:not(.ghost),body .template-mini-actions a:last-child{background:#006f84!important;color:white!important;border-color:#006f84!important;box-shadow:none}
+body .btn.ghost,.close-plan,.semi-template-link a,body .template-mini-actions a{background:white!important;color:#00657b!important;border:1px solid #8ebfcd!important}
+body .browser{background:#fff;box-shadow:0 16px 46px #17526c1c}
+body .browser-link{color:#174461}
+body .dot{background:#96c5d0}
+body .section.alt{background:#eaf6fa}
+body :is(.plan-drop,.linkcard,.up,.example,.template-mini,.campaign,.chip){background:white!important;border-color:#c3dee7!important}
+body .campaign{background:#e0f6f4!important}
+body .site-legal-nav{border-color:#d6e5eb}
+#pricing .wish{min-height:auto}
+@media(min-width:960px){#pricing .wish{min-height:4em}}
 </style></head>
 <body>
 <header><div class="container head"><a class="logo" href="sho-support.html"><span class="mark"></span>SHO</a><a class="back" href="sho-support.html#support">← SUPPORT</a></div></header>
@@ -88,7 +110,7 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
   <div class="hero-copy">
     <p class="eyebrow">SHO WEB SUPPORT</p>
     <h1><span class="hero-line">バンドやお店の</span><span class="hero-line"><em>ホームページ制作</em></span></h1>
-    <p class="hero-lead">写真と文章をお送りください。デザインから公開までお任せいただけます。ライブ日程や営業時間の変更は、スマホから依頼できます。</p>
+    <p class="hero-lead">写真と文章を送るだけ。デザインから公開までお任せください。</p>
     <a class="entry-rate" href="#pricing"><strong>15,000円〜</strong>（税込）<span>3プランを比較 ↓</span></a>
     <p class="rate-caption">標準URL・初年度の公開維持費込み。<br>2年目からは希望者のみ年6,000円（税込）。</p>
     <div class="hero-note">全プラン 公開後30日間の無料調整付き</div>
@@ -102,20 +124,20 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
 </div></section>
 
 <section class="section" id="pricing"><div class="container">
-  <div class="section-heading" role="heading" aria-level="2"><span class="heading-en">PRICE</span><span class="heading-jp">制作プラン</span></div><p class="sub">作りたいサイトに近いものを選ぶと、詳しい内容と見積りへのリンクが開きます。料金は税込です。</p>
+  <div class="section-heading" role="heading" aria-level="2"><span class="heading-en">PRICE</span><span class="heading-jp">制作プラン</span></div><p class="sub">選ぶと詳細が開きます。料金は税込です。</p>
   <div class="plans-accordion">
     <details class="plan-drop">
-      <summary><span class="wish">SNSと連絡先を、ひとつのURLにまとめたい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>ONE PAGE</small><strong>1ページ完結サイト</strong></span><span class="plan-price">¥15,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">名刺やフライヤーのQRコードから、活動紹介や連絡先を1ページで見られます。</span></summary>
+      <summary><span class="wish">SNSと連絡先をまとめたい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>ONE PAGE</small><strong>1ページ完結サイト</strong></span><span class="plan-price">¥15,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">活動紹介も連絡先も1ページに。</span></summary>
       <div class="plan-detail"><p>必要な情報を1ページに集約。名刺代わりの公式サイトを低予算で持ちたい方向けです。<strong>公開後30日間は、1ページ内の配置・色・文章・写真・リンクなどを無料調整できます。</strong></p><div class="chips"><span class="chip">1ページ完結</span><span class="chip">スマホ対応</span><span class="chip">SNS</span><span class="chip">問い合わせ</span></div><a class="pick-plan" href="website-order.html?plan=one#choose-plan">1ページの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button></div>
     </details>
     <details class="plan-drop">
-      <summary><span class="wish">見本を選んで、自分たちの写真と文章を載せたい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>SEMI ORDER</small><strong>セミオーダーサイト</strong></span><span class="plan-price">¥22,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">見本の配色と配置はそのまま。写真・文章・ロゴ・リンクを差し替えます。</span></summary>
+      <summary><span class="wish">好きな見本から選びたい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>SEMI ORDER</small><strong>セミオーダーサイト</strong></span><span class="plan-price">¥22,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">写真・文章を差し替え。配色と配置は固定です。</span></summary>
       <div class="plan-detail"><p>完成形を見てテンプレートを選択し、写真・文章・ロゴ・リンクを差し替えます。<strong>配色と配置は固定</strong>です。公開後30日間は写真・文章・リンクなど、テンプレートの範囲内で無料調整に対応します。</p><div class="chips"><span class="chip">複数ページ相当</span><span class="chip">デザイン選択</span><span class="chip">ロゴ差し替え</span><span class="chip">写真差し替え</span></div>
         <div class="semi-template-link"><a href="website-templates.html">テンプレート一覧を見る →</a></div><a class="pick-plan" href="website-order.html?plan=semi#choose-plan">セミオーダーの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button>
       </div>
     </details>
     <details class="plan-drop">
-      <summary><span class="wish">ページ構成やデザインから相談したい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>FULL ORDER</small><strong>フルオーダーサイト</strong></span><span class="plan-price">¥30,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">ライブ履歴やメンバー紹介など、内容に合わせてページを分けられます。</span></summary>
+      <summary><span class="wish">デザインから相談したい<span aria-hidden="true">↓</span></span><span class="plan-head"><small>FULL ORDER</small><strong>フルオーダーサイト</strong></span><span class="plan-price">¥30,000〜</span><span class="plan-toggle">＋</span><span class="plan-guide">ライブ履歴やメンバー紹介も自由に構成。</span></summary>
       <div class="plan-detail"><p><strong>骨格・ページ構成から自由に設計。</strong> 「次のライブを最初に見せたい」「メンバーごとにページを作りたい」など、ご希望に合わせます。公開後30日間は、当初の制作範囲内なら骨格の再調整や「入れ忘れていたページ」の追加相談まで無料で対応します。</p><div class="chips"><span class="chip">構成自由</span><span class="chip">デザイン自由</span><span class="chip">ギャラリー</span><span class="chip">LIVE</span><span class="chip">メンバー</span></div><div class="semi-template-link"><a href="index.html">フルオーダー制作参考例：Guns N' Losesを見る →</a></div><a class="pick-plan" href="website-order.html?plan=full#choose-plan">フルオーダーの見積りへ →</a><button class="close-plan" type="button">− 閉じる</button></div>
     </details>
   </div>
@@ -124,12 +146,17 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
 </div></section>
 <!-- HOSTING_OFFER_START -->
 <section class="hosting-fee" data-hosting-offer="hosting-20261113" aria-label="サイト公開維持費">
-<h2>サイト公開維持費</h2><p>公開日から最初の12か月は<strong>制作料金に含みます。</strong></p>
-<p class="hosting-fee-price">2年目以降 <strong>6,000円／年（税込・年払い）</strong><small>月換算500円。月払いではありません。</small></p>
-<p>SHO管理で公開を継続する場合の料金です。満了30日前までにご案内し、継続のお申込みと入金で12か月更新します。<strong>自動更新・自動課金はありません。</strong></p>
-<p><strong>満了後の標準復元（希望時）</strong> 満了後90日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。公開維持費 6,000円（12か月）＋復元作業料 3,000円＝合計 9,000円（税込）。公開維持は再公開日から12か月です。<a href="website-terms.html#hosting-restoration">標準復元の条件</a></p>
-<p>公開環境・HTTPS・公開版の保管・障害時の復旧対応が対象です。写真や文章などの内容更新、大幅な変更、お客様名義ドメインの取得・更新実費は別料金です。終了・引き渡し条件は<a href="website-terms.html">利用条件</a>をご確認ください。</p>
-<p><strong>制作元の広告について</strong>　全プラン共通で、各ページの下部にSHO WEB SUPPORTのホームページ制作案内を1件掲載します。無料提供の場合も同じです。掲載イメージは<a href="website-faq.html#credit">よくある質問</a>でご確認ください。</p>
+<h2>サイト公開維持費</h2>
+<dl><div><dt>初年度</dt><dd>制作料金に含みます</dd></div>
+<div><dt>2年目以降</dt><dd><strong>6,000円／年（税込・年払い）</strong></dd></div></dl>
+<p>自動更新・自動課金はありません。</p>
+<p>全プランに<a href="website-faq.html#credit">制作元の広告</a>が1件入ります。</p>
+<details><summary>更新・復元の条件を見る</summary>
+<p>初年度は公開から12か月。満了30日前までにご案内します。継続のお申込みと入金で12か月更新します。月払いではありません。</p>
+<p>公開環境・HTTPS・公開版の保管・障害時の復旧を含みます。内容更新・大幅な変更・お客様名義のドメイン費用は別料金です。</p>
+<p><strong>満了後の標準復元</strong><br>満了後90日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。公開維持費 6,000円（12か月）＋復元作業料 3,000円＝合計 9,000円（税込）。再公開日から12か月分です。<a href="website-terms.html#hosting-restoration">標準復元の条件</a></p>
+<p>無料提供を含め、各ページの下部にSHO WEB SUPPORTの制作案内を1件掲載します。終了・引き渡しは<a href="website-terms.html">利用条件</a>をご確認ください。</p>
+</details>
 </section>
 <!-- HOSTING_OFFER_END -->
 <section class="section alt"><div class="container">

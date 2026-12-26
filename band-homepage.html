@@ -29,7 +29,24 @@ section.block{padding:75px 0;border-top:1px solid rgba(255,255,255,.055)}.sectio
 @media(max-width:520px){.header{height:58px;gap:8px}.brand{font-size:clamp(14px,4.7vw,21px);letter-spacing:1px;white-space:nowrap}.toplinks{gap:0;flex:none}.toplinks .cta{padding:6px 10px;font-size:13px;white-space:nowrap;min-height:42px}.hero h1{font-size:clamp(30px,9vw,40px);letter-spacing:-.045em}.hero h1 .intro-line{display:block}.hero .eyebrow{font-size:19px;letter-spacing:2px}.actions{display:grid;grid-template-columns:minmax(0,1fr)}.actions .btn{min-width:0;max-width:100%;white-space:normal}.preview{height:225px}.preview iframe{transform:scale(.29)}section.block{padding:52px 0}.process{grid-template-columns:1fr}.card{padding:20px}.hero-sub{font-size:11px!important}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 </style>
-<style>.hero h1 .intro-line{display:block}.hero h1{font-size:clamp(28px,5vw,60px);line-height:1.3}.hero .hero-sub{font-size:15px!important;line-height:1.8}.hero p,.block .card p,.block details p{font-size:16px;line-height:1.85}.block[id]{scroll-margin-top:80px}.hero .actions{margin-top:20px}@media(max-width:600px){.hero h1{font-size:clamp(28px,8.6vw,42px);margin:12px 0 16px}}</style></head>
+<style>.hero h1 .intro-line{display:block}.hero h1{font-size:clamp(28px,5vw,60px);line-height:1.3}.hero .hero-sub{font-size:15px!important;line-height:1.8}.hero p,.block .card p,.block details p{font-size:16px;line-height:1.85}.block[id]{scroll-margin-top:80px}.hero .actions{margin-top:20px}@media(max-width:600px){.hero h1{font-size:clamp(28px,8.6vw,42px);margin:12px 0 16px}}</style><style>/* Public hosting fee */
+section.hosting-fee{box-sizing:border-box;width:min(calc(100% - 32px),1060px);margin:28px auto;padding:clamp(16px,3vw,32px);border:1px solid #bfdee6;border-radius:14px;background:#edf9fc;color:#163748;text-align:left;overflow-wrap:anywhere;font:400 16px/1.65 var(--jp,system-ui)}
+section.hosting-fee h2{margin:0 0 12px;color:#163748;font:700 20px/1.5 var(--jp,system-ui);text-shadow:none}
+section.hosting-fee dl{margin:0 0 12px}
+section.hosting-fee dl div{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap;padding:5px 0}
+section.hosting-fee dt{width:5em;color:#405c6d;font-size:15px}
+section.hosting-fee dd{margin:0;font-weight:600}
+section.hosting-fee strong,section.hosting-fee a{color:#00647a;text-shadow:none}
+section.hosting-fee a{text-decoration:underline;text-underline-offset:3px}
+section.hosting-fee p{color:#25495a!important;margin:4px 0}
+section.hosting-fee details{border:0;border-top:1px solid #b8dce3;margin:14px 0 0;padding:0;background:transparent!important;border-radius:0!important;color:#163748}
+section.hosting-fee summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;color:#005d72;padding:14px 0 0;min-height:44px;list-style:none}
+section.hosting-fee summary::-webkit-details-marker{display:none}
+section.hosting-fee summary::after{content:"＋";font-size:20px}
+section.hosting-fee details[open] summary::after{content:"−"}
+section.hosting-fee details p{margin:14px 0 0}
+@media(max-width:520px){section.hosting-fee dl div{display:block}section.hosting-fee dd strong{font-size:clamp(15px,4.6vw,18px)}}
+</style></head>
 <body>
 <header><div class="wrap header"><a class="brand" href="website-support.html">SHO<b>/</b>WEB SUPPORT</a><nav class="toplinks" aria-label="ページ内ナビ"><a href="#example">制作例</a><a href="#price">料金</a><a href="#flow">制作の流れ</a><a class="btn primary smallbtn cta" href="website-order.html">プランを選ぶ</a></nav></div></header>
 <main>
@@ -71,12 +88,17 @@ section.block{padding:75px 0;border-top:1px solid rgba(255,255,255,.055)}.sectio
 <div class="actions"><a class="btn primary" href="website-order.html">プラン・お申込みへ</a><a class="btn secondary" href="https://line.me/R/ti/p/@144dlsxp" target="_blank" rel="noopener noreferrer">LINEで相談する</a></div></div></section>
 <!-- HOSTING_OFFER_START -->
 <section class="hosting-fee" data-hosting-offer="hosting-20261113" aria-label="サイト公開維持費">
-<h2>サイト公開維持費</h2><p>公開日から最初の12か月は<strong>制作料金に含みます。</strong></p>
-<p class="hosting-fee-price">2年目以降 <strong>6,000円／年（税込・年払い）</strong><small>月換算500円。月払いではありません。</small></p>
-<p>SHO管理で公開を継続する場合の料金です。満了30日前までにご案内し、継続のお申込みと入金で12か月更新します。<strong>自動更新・自動課金はありません。</strong></p>
-<p><strong>満了後の標準復元（希望時）</strong> 満了後90日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。公開維持費 6,000円（12か月）＋復元作業料 3,000円＝合計 9,000円（税込）。公開維持は再公開日から12か月です。<a href="website-terms.html#hosting-restoration">標準復元の条件</a></p>
-<p>公開環境・HTTPS・公開版の保管・障害時の復旧対応が対象です。写真や文章などの内容更新、大幅な変更、お客様名義ドメインの取得・更新実費は別料金です。終了・引き渡し条件は<a href="website-terms.html">利用条件</a>をご確認ください。</p>
-<p><strong>制作元の広告について</strong>　全プラン共通で、各ページの下部にSHO WEB SUPPORTのホームページ制作案内を1件掲載します。無料提供の場合も同じです。掲載イメージは<a href="website-faq.html#credit">よくある質問</a>でご確認ください。</p>
+<h2>サイト公開維持費</h2>
+<dl><div><dt>初年度</dt><dd>制作料金に含みます</dd></div>
+<div><dt>2年目以降</dt><dd><strong>6,000円／年（税込・年払い）</strong></dd></div></dl>
+<p>自動更新・自動課金はありません。</p>
+<p>全プランに<a href="website-faq.html#credit">制作元の広告</a>が1件入ります。</p>
+<details><summary>更新・復元の条件を見る</summary>
+<p>初年度は公開から12か月。満了30日前までにご案内します。継続のお申込みと入金で12か月更新します。月払いではありません。</p>
+<p>公開環境・HTTPS・公開版の保管・障害時の復旧を含みます。内容更新・大幅な変更・お客様名義のドメイン費用は別料金です。</p>
+<p><strong>満了後の標準復元</strong><br>満了後90日以内のお申込みで、最終公開版を同じSHO管理URLに再公開します。公開維持費 6,000円（12か月）＋復元作業料 3,000円＝合計 9,000円（税込）。再公開日から12か月分です。<a href="website-terms.html#hosting-restoration">標準復元の条件</a></p>
+<p>無料提供を含め、各ページの下部にSHO WEB SUPPORTの制作案内を1件掲載します。終了・引き渡しは<a href="website-terms.html">利用条件</a>をご確認ください。</p>
+</details>
 </section>
 <!-- HOSTING_OFFER_END -->
 </main>

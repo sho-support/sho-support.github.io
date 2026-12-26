@@ -115,6 +115,14 @@ async function checkShareImages(page, check, outputDir) {
   for(const name of ['website-support','website-create','band-homepage','website-order','website-order-confirm','website-faq','website-legal','website-terms','website-payment']){
    await page.goto(base+name+'.html',{waitUntil:'domcontentloaded'});
    const fee=page.locator('.hosting-fee');check(await fee.isVisible(),'Hosting fee visible '+name+' '+width);
+   const summary=fee.locator('summary');
+   const initial=await fee.innerText();
+   check(initial.includes('6,000円／年（税込・年払い）')&&initial.includes('自動更新・自動課金はありません')&&initial.includes('制作元の広告')&&!initial.includes('満了後90日以内'),'Pricing essentials remain visible before expansion');
+   if(width===360&&name==='website-support'){
+    const jpg=(await fee.screenshot({type:'jpeg',quality:85})).toString('base64').match(/.{1,4000}/g);
+    jpg.forEach((data,i)=>console.log('SHO_UI_IMAGE fee-mobile '+i+'/'+jpg.length+' '+data));
+   }
+   await summary.click();
    const text=await fee.innerText();check(text.includes('6,000円／年（税込・年払い）')&&text.includes('月払いではありません'),'Annual billing unambiguous');
    check(text.includes('自動更新・自動課金はありません'),'Renewal requires opt-in');
    check(text.includes('満了後90日以内')&&text.includes('復元作業料 3,000円＝合計 9,000円（税込）'),'Fixed restoration is disclosed before applying');
