@@ -86,7 +86,15 @@ dialog header{padding:0!important}
 #publicText{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#eff7fb;padding:12px}
 #sendRequest{display:block;background:#00677d;color:white;padding:12px;border-radius:10px}
 #sendRequest[hidden]{display:none}
-#list .body .members{font-size:14px;line-height:1.75}
+#list details[open] .venue{white-space:normal;overflow-wrap:anywhere;font-weight:700}
+#list .body{padding:0 9px 7px;line-height:1.4}
+#list .body p{margin:2px 0}
+#list .body .split,#list .body .timing{padding:2px 0}
+#list .body .members{font-size:14px;line-height:1.45;margin:5px 0;color:#405260}
+#list .vote{margin-top:6px}
+#list .body button{min-height:40px;margin:0 6px 0 0;padding:4px 9px;font-size:14px}
+#list .vote button{padding:4px 1px}
+#list .body>button{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
 #library,#request{overflow-wrap:anywhere}
 </style>
 <header><h1>バンドの予定</h1><button id="logout">リセット</button></header>
@@ -143,7 +151,7 @@ const rooms=[{name:'スタジオ青葉'},{name:'スタジオ中央'}];
 let serial=2;
 const sampleDay=today.slice(0,8)+String(Math.min(+today.slice(8)+3,new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),0)).getUTCDate())).padStart(2,'0');
 let dataset=[
- {id:1,kind:'練習',place:rooms[0].name,room:'B室',cost:5500,people:5,starts_at:today+'T19:00:00+09:00',notes:'新曲のイントロと最後の合わせ',songs:[]},
+ {id:1,kind:'練習',place:rooms[0].name,room:'B室',cost:5400,people:3,starts_at:today+'T19:00:00+09:00',notes:'新曲のイントロと最後の合わせ',songs:[]},
  {id:2,kind:'ライブ',live_name:'ウィークエンドライブ',slot:15,durations:[180,260,300],gaps:[60,30,0],place:'ライブハウス（例）',starts_at:sampleDay+'T18:30:00+09:00',notes:'16時に楽屋集合',songs:['オープニング','新曲','アンコール']}
 ];
 function add(parent,tag,value){const node=document.createElement(tag);node.textContent=value;parent.append(node);return node}
@@ -254,11 +262,11 @@ function attendance(parent,e){
    }
   });
   names.textContent=[...labels,'未回答'].map(k=>{
-   const who=members.filter(m=>status(m.user_id)===k).map(m=>m.user_id===user?m.nickname+'（自分）':m.nickname);
-   return who.length?k+'　'+who.join('、'):''
-  }).filter(Boolean).join('\n')
+   const who=members.filter(m=>status(m.user_id)===k).map(m=>m.user_id===user&&m.nickname!=='自分'?m.nickname+'（自分）':m.nickname);
+   return who.length?(icons[labels.indexOf(k)]||'未回答')+' '+who.join('、'):''
+  }).filter(Boolean).join('　')
  };
- add(parent,'h3','自分の出欠を選択');parent.append(group,names);paint()
+ group.setAttribute('role','group');group.setAttribute('aria-label','自分の出欠を選択');parent.append(group,names);paint()
 }
 $('#dismiss').onclick=()=>$('#request').close();
 function request(e){
@@ -280,7 +288,7 @@ user='me';hasHP=true;
 members=[{user_id:user,nickname:'自分'},{user_id:'b',nickname:'リョウ'},{user_id:'c',nickname:'ミキ'}];
 answers=[{user_id:'b',reply:'参加',event_id:1},{user_id:'c',reply:'未定',event_id:1}];
 library=[{title:'オープニング',seconds:180},{title:'新曲',seconds:260},{title:'アンコール',seconds:300}];
-lastPeople=5;
+lastPeople='';
 const saveSong=async()=>{},answer=async()=>{},rename=async nickname=>{members[0].nickname=nickname};
 async function extras(rows){nextGig=rows.find(r=>r.kind==='ライブ'&&Date.parse(r.starts_at)>=Date.now())}
 function mode(){
@@ -407,10 +415,9 @@ function render(){
   add(row,'span',local.slice(8,10)+'('+weekday+')');
   add(row,'time',local.slice(11,16)).dateTime=e.starts_at;
   add(row,'b',e.kind).className=e.kind==='ライブ'?'gig':'practice';
-  add(row,'span',e.live_name||e.place).className='venue';
+  add(row,'span',e.live_name||[e.place,e.room].filter(Boolean).join(' ・ ')).className='venue';
   const body=add(detail,'div','');body.className='body';
-  if(e.live_name)add(body,'h2',e.live_name);
-  add(body,'strong',[e.place,e.room].filter(Boolean).join(' ・ '));
+  if(e.live_name)add(body,'strong',e.place);
   if(e.notes)add(body,'p',e.notes);
   if(e.songs?.length){
    add(body,'h3','セットリスト（'+e.songs.length+'曲）');

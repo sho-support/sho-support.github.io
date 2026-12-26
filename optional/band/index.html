@@ -86,7 +86,15 @@ dialog header{padding:0!important}
 #publicText{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#eff7fb;padding:12px}
 #sendRequest{display:block;background:#00677d;color:white;padding:12px;border-radius:10px}
 #sendRequest[hidden]{display:none}
-#list .body .members{font-size:14px;line-height:1.75}
+#list details[open] .venue{white-space:normal;overflow-wrap:anywhere;font-weight:700}
+#list .body{padding:0 9px 7px;line-height:1.4}
+#list .body p{margin:2px 0}
+#list .body .split,#list .body .timing{padding:2px 0}
+#list .body .members{font-size:14px;line-height:1.45;margin:5px 0;color:#405260}
+#list .vote{margin-top:6px}
+#list .body button{min-height:40px;margin:0 6px 0 0;padding:4px 9px;font-size:14px}
+#list .vote button{padding:4px 1px}
+#list .body>button{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
 #library,#request{overflow-wrap:anywhere}
 </style>
 <header><h1>バンドの予定</h1><button id="logout">ログアウト</button></header>
@@ -251,11 +259,11 @@ function attendance(parent,e){
    }
   });
   names.textContent=[...labels,'未回答'].map(k=>{
-   const who=members.filter(m=>status(m.user_id)===k).map(m=>m.user_id===user?m.nickname+'（自分）':m.nickname);
-   return who.length?k+'　'+who.join('、'):''
-  }).filter(Boolean).join('\n')
+   const who=members.filter(m=>status(m.user_id)===k).map(m=>m.user_id===user&&m.nickname!=='自分'?m.nickname+'（自分）':m.nickname);
+   return who.length?(icons[labels.indexOf(k)]||'未回答')+' '+who.join('、'):''
+  }).filter(Boolean).join('　')
  };
- add(parent,'h3','自分の出欠を選択');parent.append(group,names);paint()
+ group.setAttribute('role','group');group.setAttribute('aria-label','自分の出欠を選択');parent.append(group,names);paint()
 }
 $('#dismiss').onclick=()=>$('#request').close();
 function request(e){
@@ -411,10 +419,9 @@ function render(){
   add(row,'span',local.slice(8,10)+'('+weekday+')');
   add(row,'time',local.slice(11,16)).dateTime=e.starts_at;
   add(row,'b',e.kind).className=e.kind==='ライブ'?'gig':'practice';
-  add(row,'span',e.live_name||e.place).className='venue';
+  add(row,'span',e.live_name||[e.place,e.room].filter(Boolean).join(' ・ ')).className='venue';
   const body=add(detail,'div','');body.className='body';
-  if(e.live_name)add(body,'h2',e.live_name);
-  add(body,'strong',[e.place,e.room].filter(Boolean).join(' ・ '));
+  if(e.live_name)add(body,'strong',e.place);
   if(e.notes)add(body,'p',e.notes);
   if(e.songs?.length){
    add(body,'h3','セットリスト（'+e.songs.length+'曲）');
