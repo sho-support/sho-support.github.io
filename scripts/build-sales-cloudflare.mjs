@@ -18,8 +18,10 @@ const target = 'dist-cloudflare';
 rmSync(target, { recursive: true, force: true });
 cpSync('dist', target, { recursive: true });
 // No schedule data in the bundle. Only the dedicated Guns shell is distributed.
-import {buildGuns} from '../optional/band/build-guns.mjs';
-buildGuns(join(target,'website-guns-schedule.html'));
+
+import {buildPin} from '../optional/band/build-pin.mjs';
+buildPin(join(target,'website-guns-schedule.html'),true);
+buildPin(join(target,'website-band-schedule.html'),false);
 cpSync('optional/band/demo.html',join(target,'website-band-demo.html'));
 const headers = '/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n';
 writeFileSync(join(target, '_headers'), headers);

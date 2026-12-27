@@ -21,6 +21,7 @@ try{
   const session=await currentSession();
   if(!session){location.replace('website-login.html?next='+encodeURIComponent(location.href));}
   else{
+    if(typeof websiteSupabase.rpc==='function')Promise.resolve(websiteSupabase.rpc('calendar_admin',{})).then(({data})=>{if(data?.length)document.getElementById('pinSettings').hidden=false}).catch(()=>{});
     const data=await websiteApi('list_sites');
     const sites=Array.isArray(data?.sites)?data.sites:[];
     const sitesById=new Map(sites.map(site=>[site.site_id,site]));

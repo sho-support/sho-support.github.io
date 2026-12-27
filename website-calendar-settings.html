@@ -1,0 +1,67 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>予定表の暗証番号｜SHO WEB SUPPORT</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui;color:#173745;background:#eef7fa;margin:0 auto;padding:20px 14px;max-width:580px}h1{font-size:23px;margin:12px 0}h2{font-size:17px}main{background:white;border-radius:16px;padding:16px}a,button{color:#006378;font-weight:bold}input,select,button{font:inherit;border-radius:8px;border:1px solid #b8ced3;min-width:0;min-height:44px;padding:8px;background:white}input,select,#save{width:100%}label{display:block;font-weight:600}small,p{font-size:14px}#save{background:#006579;color:white;font-weight:bold;margin-top:20px}.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.row:has(input[hidden]){grid-template-columns:1fr auto}#message{font-weight:bold;color:#874016}button{cursor:pointer}#links{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+</style>
+<a href="/website-portal.html">‹ HP管理</a>
+<h1>予定表の暗証番号</h1><p id="state" role="status">ログインを確認中…</p>
+<main hidden><label>予定表<select id="site"></select></label><form autocomplete="off">
+<label>入り方<select id="mode"><option value="off">番号ログインを停止</option><option value="shared">共通番号 → 名前を選ぶ</option><option value="individual">個別番号だけで入る</option></select></label>
+<p id="help"></p>
+<label id="common">共通番号<input type="password" inputmode="numeric" maxlength="16" autocomplete="new-password" placeholder="4〜16桁の数字"></label>
+<h2>メンバー</h2><div id="rows"></div>
+<button type="button" id="add">＋ 名前を追加</button>
+<p>数字4〜16桁（6桁以上を推奨）。保存済みの番号は表示されません。変更しない欄は空欄のままでOKです。</p>
+<label>出欠確認<select id="attendance"><option value="on">あり</option><option value="off">なし</option></select></label>
+<p>保存すると全員が入り直します。共通番号でメンバーを外すときは、番号も変更してください。</p><button id="save">設定を保存</button>
+<p id="message" role="status"></p></form>
+<div id="links"><a id="url">予定表を開く</a><button id="copy">URLをコピー</button></div></main>
+<script type="module">
+import {websiteSupabase as db,requireWebsiteSession} from '/website-client.js';
+const $=s=>document.querySelector(s),out=$('#message'),list=$('#rows'),mode=$('#mode'),common=$('#common input'),site=$('#site');
+let cfg,workspace;
+async function call(params){const {data,error}=await db.rpc('calendar_admin',params);if(error)throw error;return data}
+function addRow(person={}){
+ const row=document.createElement('div');row.className='row';row.dataset.key=person.user_id||'';
+ row.innerHTML='<input aria-label="名前" maxlength="32" required placeholder="名前"><input type="password" aria-label="個別番号" inputmode="numeric" maxlength="16" autocomplete="new-password"><button type="button">削除</button>';
+ row.firstChild.value=person.nickname||'';
+ row.lastChild.onclick=()=>{if(!person.user_id||confirm('保存するとこの人の参加を解除します。よろしいですか？'))row.remove()};
+ list.append(row);layout()
+}
+function layout(){
+ const shared=mode.value==='shared',ind=mode.value==='individual';
+ $('#common').hidden=!shared;common.disabled=!shared;common.placeholder=cfg.mode==='shared'?'設定済み（変更時のみ入力）':'4〜16桁の数字';
+ $('#help').textContent=shared?'同じ番号で全員が入れます。他の人の名前でも回答できるので、本人を区別するなら個別番号を使ってください。':ind?'名前ごとに違う番号を設定します。本人の名前は自動で選ばれます。':'停止しても予定は残ります。再開時は番号を設定してください。';
+ for(const row of list.children){const pin=row.children[1];pin.hidden=pin.disabled=!ind;pin.placeholder=cfg.mode==='individual'&&row.dataset.key?'設定済み':'番号'}
+}
+function show(data){
+ cfg=data;mode.value=cfg.mode;common.value='';list.replaceChildren();cfg.people.forEach(addRow);layout();
+ $('#attendance').value=cfg.attendance?'on':'off';
+ $('#url').href=workspace==='guns-n-loses'?'/website-guns-schedule.html':'/website-band-schedule.html?site='+encodeURIComponent(workspace);
+ $('#links').style.display=cfg.mode==='off'?'none':'flex';
+ $('main').hidden=false
+}
+async function refresh(){
+ $('main').hidden=true;workspace=site.value;out.textContent='';
+ try{show(await call({workspace}));$('#state').textContent='HP管理のログイン情報は変わりません。'}catch{$('#state').textContent='管理権限を確認できません。'}
+}
+mode.onchange=layout;site.onchange=refresh;$('#add').onclick=()=>{addRow();list.lastChild.firstChild.focus()};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#url').href);out.textContent='URLをコピーしました。'}catch{out.textContent=$('#url').href}};
+$('form').onsubmit=async e=>{
+ e.preventDefault();out.textContent='';
+ const people=[...list.children].map(r=>({id:r.dataset.key,name:r.firstChild.value.trim(),pin:mode.value==='individual'?r.children[1].value:''}));
+ const config={mode:mode.value,revision:cfg.revision,people,pin:mode.value==='shared'?common.value:'',attendance:$('#attendance').value==='on'};
+ if((config.mode!=='off'&&!people.length)||people.some(p=>!p.name)||new Set(people.map(p=>p.name)).size!==people.length){out.textContent='メンバー名を重複しないように入力してください。';return}
+ const needed=config.mode==='shared'?[{pin:config.pin,id:cfg.mode==='shared'}]:config.mode==='individual'?people.map(p=>({...p,id:cfg.mode==='individual'&&p.id})):[];
+ if(needed.some(p=>!(p.id&&!p.pin)&&!/^[0-9]{4,16}$/.test(p.pin))){out.textContent='番号は半角の数字4〜16桁で入力してください。';return}
+ $('#save').disabled=site.disabled=true;
+ try{show(await call({workspace,config}));out.textContent='保存しました。メンバーは新しい設定で入り直してください。'}
+ catch(err){out.textContent=err.message==='Duplicate PIN'?'同じ番号が使われています。別の番号にしてください。':'保存できません。再読込して、名前と番号を確認してください。'}
+ finally{$('#save').disabled=site.disabled=false}
+};
+try{if(await requireWebsiteSession()){
+ const sites=await call({});
+ if(!sites.length)$('#state').textContent='管理できる予定表がありません。';
+ else{sites.forEach(s=>site.add(new Option(s==='guns-n-loses'?'Guns N’ Loses':s,s)));await refresh()}
+}}catch{$('#state').textContent='設定を取得できませんでした。'}
+</script></html>

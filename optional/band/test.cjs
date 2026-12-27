@@ -41,6 +41,44 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await member.close()
  }
  console.log('GUNS_MANAGER_AND_MEMBER_UI_OK');
+ const {buildPin}=await import('./build-pin.mjs');
+ process.chdir('../..');buildPin('/tmp/pin.html',true);process.chdir('optional/band');
+ const pin=await b.newPage({viewport:{width:360,height:800}});
+ pin.setDefaultTimeout(5000);
+ pin.on('pageerror',e=>console.log('page error',e.message));
+ await pin.route('**/*',r=>{
+ const path=new URL(r.request().url()).pathname;
+ if(path==='/website-client.js')return r.fulfill({contentType:'application/javascript',body:`
+ export const requireWebsiteSession=async()=>({user:{id:'sho'}});
+ const people=[{user_id:'a',nickname:'太郎'},{user_id:'b',nickname:'次郎'}];
+ export const websiteSupabase={rpc:async(name,{action,workspace,payload,config})=>{
+ if(name==='calendar_admin')return {data:!workspace?['guns-n-loses']:{mode:config?.mode||'off',attendance:true,people:config?people:[]}};
+ if(workspace!=='guns-n-loses')return {error:true};
+ if(action==='login')return {data:payload.pin==='1234'?{ticket:'test',people}:payload.pin==='5678'?{ticket:'test',people,actor:'a'}:null};
+ if(action==='choose'||action==='resume')return {data:{actor:'a'}};
+ if(action==='month')return {data:{people,rooms:[],events:[],songs:[],votes:[],attendance:true}};
+ return {data:true}
+ }};
+ `});
+ return r.fulfill({contentType:'text/html',path:path==='/settings'?'../../website-calendar-settings.html':'/tmp/pin.html'});
+ });
+ await pin.goto('https://test.invalid/settings');
+ await pin.selectOption('#mode','shared');await pin.fill('#common input','1234');
+ await pin.click('#add');await pin.fill('#rows input:first-child','太郎');await pin.click('#save');await pin.waitForSelector('#url');
+ await pin.selectOption('#mode','individual');
+ await pin.locator('#rows input[type=password]').first().fill('5678');
+ await pin.locator('#rows input[type=password]').last().fill('9101');
+ await pin.click('#save');await pin.waitForFunction(()=>document.querySelector('#rows input[type=password]').value==='');
+ await pin.goto('https://test.invalid/calendar?site=other');
+ await pin.fill('#pin','0000');await pin.click('#pinLogin button');await pin.getByText(/5分後/).waitFor();
+ assert.ok(await pin.isHidden('main'));
+ await pin.fill('#pin','1234');await pin.click('#pinLogin button');
+ await pin.getByText('太郎',{exact:true}).click();await pin.waitForSelector('#calendar button');
+ await pin.reload();await pin.waitForSelector('#calendar button');await pin.click('#logout');await pin.waitForSelector('#pin');
+ await pin.fill('#pin','5678');await pin.click('#pinLogin button');await pin.waitForSelector('#calendar button');
+ assert.ok(await pin.isHidden('#pick')&&await pin.isHidden('#rename'));
+ assert.ok(await pin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await pin.close();console.log('BROWSER_PIN_OK');
  const guest=await b.newPage();
  guest.setDefaultTimeout(8000);
  await guest.route('**/*',r=>{
