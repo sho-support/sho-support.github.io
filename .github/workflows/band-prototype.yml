@@ -34,6 +34,8 @@ jobs:
           echo "RESTORE_AND_SHARING_OK"
           cat guns.sql guns-test.sql | docker exec -i band-test psql -U postgres -v ON_ERROR_STOP=1
           echo "GUNS_APPROVAL_OK"
+          (echo 'create schema extensions; create extension pgcrypto with schema extensions; create table public.website_site_users(site_id text,user_id uuid,role text);'; cat pin.sql pin-test.sql) | docker exec -i band-test psql -U postgres -v ON_ERROR_STOP=1
+          echo "PIN_OK"
       - name: Check practice and live entry with synthetic data
         working-directory: optional/band
         run: |
