@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: cf51d9844e123f2bf5905303eb92de07c8769253
+          ref: af6244a92824a683d0b0de7d7a68c0273556df93
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -234,6 +234,8 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_weekly_measurement_20261227.js
+      - name: Verify Taiyo roll comparison, current offers and calculator before publication
+        run: node portal-tools/test_taiyo_20261228.js
       - name: Verify API credentials and require a new, isolated Worker
         run: |
           node --input-type=module <<'JS'
@@ -351,6 +353,8 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_weekly_measurement_20261227.js --public
+      - name: Verify public Taiyo roll comparison and calculator
+        run: node portal-tools/test_taiyo_20261228.js --public
       - name: Inspect rendered photos, ratings and mobile overflow
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
