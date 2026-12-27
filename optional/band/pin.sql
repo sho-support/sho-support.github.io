@@ -55,7 +55,7 @@ begin
     if pw='' and ent->>'secret' is not null then dig:=ent->>'secret';
     elsif pw ~ '^[0-9]{4,16}$' then dig:=extensions.crypt(pw,extensions.gen_salt('bf',8));
     else raise exception 'PIN required';end if;
-    if exists(select from jsonb_array_elements(config->'people') z where z is distinct from item and coalesce(z->>'pin','')<>'' and extensions.crypt(left(z->>'pin',16),dig)=dig) then raise exception 'Duplicate PIN';end if;
+    if (pw<>'' and (select count(*) from jsonb_array_elements(config->'people') z where z->>'pin'=pw)>1) or (pw='' and exists(select from jsonb_array_elements(config->'people') z where coalesce(z->>'pin','')<>'' and extensions.crypt(left(z->>'pin',16),dig)=dig)) then raise exception 'Duplicate PIN';end if;
    end if;
    people:=people||jsonb_build_array(jsonb_build_object('user_id',ident,'nickname',nm,'secret',dig));
   end loop;
@@ -63,8 +63,12 @@ begin
   insert into public.calendar_access(site_id,mode,secret,roster) values(workspace,m,shared,people)
   on conflict(site_id) do update set mode=m,secret=shared,roster=people,failures=0,retry_at=null,revision=gen_random_uuid() returning * into c;
   delete from public.calendar_sessions where site_id=workspace;
+  if config?'attendance' then
+   insert into public.band_preferences(site_id,attendance) values(workspace,(config->>'attendance')::boolean)
+   on conflict(site_id) do update set attendance=excluded.attendance;
+  end if;
  end if;
- return jsonb_build_object('mode',coalesce(c.mode,'off'),'revision',c.revision,'people',coalesce((select jsonb_agg(value-'secret') from jsonb_array_elements(c.roster)),'[]'));
+ return jsonb_build_object('attendance',coalesce((select attendance from public.band_preferences where site_id=workspace),true),'mode',coalesce(c.mode,'off'),'revision',c.revision,'people',coalesce((select jsonb_agg(value-'secret') from jsonb_array_elements(c.roster)),'[]'));
 end $body$;
 revoke all on function public.calendar_admin(text,jsonb) from public,anon;
 grant execute on function public.calendar_admin(text,jsonb) to authenticated;
@@ -109,7 +113,7 @@ begin
   d:=(payload->>'start')::timestamptz; stop_at:=((d at time zone 'Asia/Tokyo')+interval '1 month') at time zone 'Asia/Tokyo';
   return jsonb_build_object('people',people,'attendance',enabled,
    'events',coalesce((select jsonb_agg((to_jsonb(e)-'author'-'calendar_author')||jsonb_build_object('author',calendar_author) order by starts_at) from public.band_events e where site_id=workspace and starts_at>=d and starts_at<stop_at),'[]'),
-   'votes',case when enabled then coalesce((select jsonb_agg(jsonb_build_object('event_id',r.event_id,'user_id',r.person,'reply',r.reply)) from public.calendar_replies r join public.band_events e on r.event_id=e.id where e.site_id=workspace and starts_at>=d and starts_at<stop_at and exists(select from jsonb_array_elements(people) where value->>'user_id'=r.person::text)),'[]') else '[]'::jsonb end,
+   'votes',case when enabled then coalesce((select jsonb_agg(jsonb_build_object('event_id',r.event_id,'user_id',r.person,'reply',r.reply)) from public.calendar_replies r join public.band_events e on r.event_id=e.id where e.site_id=workspace and starts_at>=d and starts_at<stop_at and exists(select from jsonb_array_elements(c.roster) where value->>'user_id'=r.person::text)),'[]') else '[]'::jsonb end,
    'rooms',coalesce((select jsonb_agg(jsonb_build_object('name',name) order by name) from public.band_studios where site_id=workspace),'[]'),
    'songs',coalesce((select jsonb_agg(jsonb_build_object('title',title,'seconds',seconds) order by title) from public.band_repertoire where site_id=workspace),'[]'),
    'last',(select people_count.people from public.band_events people_count where site_id=workspace and kind='練習' and people_count.people is not null order by changed_at desc limit 1),
