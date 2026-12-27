@@ -235,6 +235,8 @@ jobs:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_weekly_measurement_20261227.js
       - name: Verify Taiyo roll comparison, current offers and calculator before publication
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_taiyo_20261228.js
       - name: Verify API credentials and require a new, isolated Worker
         run: |
@@ -354,6 +356,8 @@ jobs:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_weekly_measurement_20261227.js --public
       - name: Verify public Taiyo roll comparison and calculator
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_taiyo_20261228.js --public
       - name: Inspect rendered photos, ratings and mobile overflow
         env:
