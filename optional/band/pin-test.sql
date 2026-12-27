@@ -22,6 +22,7 @@ begin
  k:=info->>'ticket';
  assert calendar_pin(w,'month',k,startdate)#>>'{votes,0,reply}'='参加';
  perform calendar_pin(w,'remove',k,jsonb_build_object('id',id));
+ assert jsonb_array_length(calendar_pin(w,'month',k,startdate)->'events')=0;
  assert calendar_pin(w,'logout',k)='true'::jsonb;
  assert calendar_pin(w,'resume',k) is null;
  for i in 1..5 loop perform calendar_pin(w,'login','','{"pin":"0000"}');end loop;
