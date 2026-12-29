@@ -1,0 +1,22 @@
+--- a/website-order-api/index.ts
++++ b/website-order-api/index.ts
+@@ -64,12 +64,15 @@
+   const checked=validBody(body);
+   if(!checked) return json({error:'注文内容と公開維持費への確認を見直し、画面を再読み込みしてください。'},400);
+   const hosted=cloudflareHostingEnabled();
+-  const intake=("false" as string);
+-  // Moving the delivery backend must not open public intake before verification.
+-  if(intake==='false'||(hosted?intake!=='true':origin===CLOUDFLARE_SALES_ORIGIN)){
+-    return json({error:'現在、受付開始に向けた最終確認中です。',code:'sales_release_pending'},409);
++  // Accept quote requests only on the existing Cloudflare sales site.
++  const intake=("true" as string);
++  if(!hosted || intake!=='true' || origin!==CLOUDFLARE_SALES_ORIGIN){
++    return json({error:'現在、このページからは受付できません。',code:'sales_release_pending'},409);
+   }
+   const v=checked;
++  // Current checkout always supplies both. Block legacy probes and retries without an ID.
++  if(!v.client_request_id || !v.client_link_token)
++    return json({error:'申込みページを再読み込みしてください。',code:'request_id_required'},422);
+ 
+   const amount=v.plan==='one'?15000:v.plan==='semi'?22000:30000;
+   const admin=adminClient();

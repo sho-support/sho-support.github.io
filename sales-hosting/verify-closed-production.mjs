@@ -26,11 +26,17 @@ await probe('customer-access','POST',401,{action:'admin_list_orders'});
 await probe('sales-setup','POST',401,{action:'admin_get_sales_settings'});
 await probe('line-webhook','POST',401,{events:[]});
 await probe('order-api','POST',400);
-for(const origin of ['https://sho-web-support-preview.zodiac-suu.workers.dev','https://sho-support.github.io','https://sho-web-support.netlify.app',null]){
+// Never include a usable client request ID or pairing token in live checks.
+const previewOrigin='https://sho-web-support-preview.zodiac-suu.workers.dev';
+for(const plan of ['one','semi','full']){
+ const res=await fetch(base+'order-api',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Origin:previewOrigin},body:JSON.stringify({plan,template_style:'rock',hosting_offer_version:'hosting-20261113',hosting_offer_acknowledged:true}),signal:AbortSignal.timeout(15000)});
+ assert.equal(res.status,422);
+ assert.equal((await res.json()).code,'request_id_required');
+ console.log(plan,'passed intake gate, stopped before order creation');
+}
+for(const origin of ['https://sho-support.github.io','https://sho-web-support.netlify.app',null]){
  await probe('order-api','POST',409,{plan:'one',hosting_offer_version:'hosting-20261113',hosting_offer_acknowledged:true},origin);
 }
-
-const previewOrigin='https://sho-web-support-preview.zodiac-suu.workers.dev';
 await probe('card-test','POST',401,{action:'ready'},previewOrigin);
 await probe('card-test','POST',401,{action:'create'},previewOrigin);
 await probe('card-test','POST',401,{action:'check'},previewOrigin);
