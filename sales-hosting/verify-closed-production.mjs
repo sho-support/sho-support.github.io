@@ -34,4 +34,5 @@ const previewOrigin='https://sho-web-support-preview.zodiac-suu.workers.dev';
 await probe('card-test','POST',401,{action:'ready'},previewOrigin);
 await probe('card-test','POST',401,{action:'create'},previewOrigin);
 await probe('card-test','POST',401,{action:'check'},previewOrigin);
-await probe('card-test','POST',403,{action:'ready'},'https://sho-support.github.io');
+// verify_jwt rejects missing credentials before the function can check Origin.
+await probe('card-test','POST',401,{action:'ready'},'https://sho-support.github.io');
