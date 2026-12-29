@@ -1,0 +1,11 @@
+--- a/admin/orders.html
++++ b/admin/orders.html
+@@ -47,2 +47,3 @@
+ import { requireWebsiteSession, websiteSupabase, websiteApi } from '../website-client.js';
++import {mountPaymentLink} from './card-links.mjs';
+ import {savePaymentNotice} from '../website-payment-notice.js';
+@@ -234,3 +235,3 @@
+      }).join('');
+-     list.querySelectorAll('.order-card').forEach(card=>{const o=orders.find(x=>String(x.order_code).toUpperCase()===card.dataset.order);if(o?.final_quote_sent_at)card.querySelectorAll('.quotebox input,.quotebox textarea').forEach(el=>el.disabled=true);});
++     list.querySelectorAll('.order-card').forEach(card=>{const o=orders.find(x=>String(x.order_code).toUpperCase()===card.dataset.order);if(o)mountPaymentLink(card,o,websiteSupabase);if(o?.final_quote_sent_at)card.querySelectorAll('.quotebox input,.quotebox textarea').forEach(el=>el.disabled=true);});
+      applyFilters();
