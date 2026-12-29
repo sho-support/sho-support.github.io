@@ -29,3 +29,9 @@ await probe('order-api','POST',400);
 for(const origin of ['https://sho-web-support-preview.zodiac-suu.workers.dev','https://sho-support.github.io','https://sho-web-support.netlify.app',null]){
  await probe('order-api','POST',409,{plan:'one',hosting_offer_version:'hosting-20261113',hosting_offer_acknowledged:true},origin);
 }
+
+const previewOrigin='https://sho-web-support-preview.zodiac-suu.workers.dev';
+await probe('card-test','POST',401,{action:'ready'},previewOrigin);
+await probe('card-test','POST',401,{action:'create'},previewOrigin);
+await probe('card-test','POST',401,{action:'check'},previewOrigin);
+await probe('card-test','POST',403,{action:'ready'},'https://sho-support.github.io');
