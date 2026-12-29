@@ -2,7 +2,7 @@ name: Sales journey verification
 on:
   push:
     branches: [architecture/sales-cloudflare]
-    paths: ['.github/workflows/sales-journey-qa.yml', 'website-support.html', 'website-payment.html', 'website-order*.html', 'admin/orders.html', 'supabase/functions/website-card-test/**']
+    paths: ['.github/workflows/sales-journey-qa.yml', 'website-support.html', 'website-payment.html', 'website-order*.html', 'admin/orders.html', 'admin/readiness.html', 'tests/website-card-admin.cjs', 'supabase/functions/website-card-test/**']
 permissions:
   contents: read
 jobs:
@@ -72,7 +72,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           failures=0
-          for suite in smoke order-lifecycle hosting-ui intake-materials contract-ui hosting-fees password-ui; do
+          for suite in card-admin smoke order-lifecycle hosting-ui intake-materials contract-ui hosting-fees password-ui; do
             if timeout 105 node tests/website-$suite.cjs; then echo "PASS $suite"; else echo "FAIL $suite"; failures=1; fi
           done
           node --experimental-vm-modules --test customer-hosting-v2/tests/hosting-routes.integration.mjs
