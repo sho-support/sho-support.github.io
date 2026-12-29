@@ -6,6 +6,22 @@
 <section class="card"><div class="steps"><div><b>1 要望を受け取る</b>申込みと公式LINE</div><div><b>2 制作する</b>素材・要望から制作</div><div><b>3 あなたが確認</b>修正・承認を記録</div><div><b>4 お客様へ渡す</b>顧客確認・公開・納品</div></div></section>
 <p id="status" class="status" role="status">管理者のログインを確認しています。</p>
 <div id="privateChecks" hidden>
+<section class="card" id="card-check" hidden>
+<h2>カード決済テスト</h2>
+<p class="note">テストカード専用です。実際の請求や入金登録、制作の開始はありません。</p>
+<form id="cardTest">
+<label>テスト内容 <select id="cardPlan" style="max-width:100%;font-size:16px;padding:8px">
+<option value="one">1ページ 15,000円（税込）</option>
+<option value="semi">セミオーダー 22,000円（税込）</option>
+<option value="full">フルオーダー 30,000円（税込）</option>
+<option value="order">同意済みの見積りで検証</option>
+</select></label>
+<label id="cardOrderBox" hidden>注文ID <input id="cardOrder" inputmode="numeric" maxlength="20" style="width:10em;font-size:16px"></label>
+<p><button id="cardStart" type="submit">テスト決済画面へ</button></p>
+</form>
+<p id="cardState" role="status"></p>
+<button type="button" id="cardReload" hidden>直前の決済結果を確認</button>
+</section>
 <section class="card" aria-labelledby="nextTitle"><h2 id="nextTitle">販売開始前に残っていること</h2><p id="launchSummary" role="status"></p><ol id="launchTasks"></ol>
 <p class="note">口座を保存しても一般受付は始まりません。受付開始前に注文から納品・更新・復旧までを確認してください。テスト口座とLINE接続テスト用の注文は本番には使えません。</p></section>
 <section class="card" id="lineFixture" hidden><h2>最初の実機テスト：LINE受付</h2><p>テスト注文 <strong id="testOrderCode"></strong> を使い、あなたのLINEから公式LINEへ連携文を送ります。実注文・契約・請求・サイト公開は発生しません。</p><p><a id="openLineFixture" class="line-start" href="#" target="_blank" rel="noopener">テスト文を公式LINEで開く →</a></p><ol><li>リンクからLINEを開き、入力済みの文面を送信します。</li><li>注文IDと「テスト用・架空口座」の受付返信を確認します。</li><li>この画面を再読み込みし、LINE連携の結果を確認します。</li></ol><p id="testPairingState" class="note"></p><p class="note">口座0000000へ振り込む必要はありません。この段階の検査範囲はLINE受付までです。制作から納品までの通し試験は、公開基盤の切替後に続けます。</p></section>
@@ -18,6 +34,38 @@ const status=document.getElementById('status'),button=document.getElementById('c
 async function api(action){const {data,error}=await websiteSupabase.functions.invoke('website-sales-readiness',{body:{action}});if(error)throw Error('管理者としてのログイン、または接続確認機能の設定を確認してください。');if(data?.error)throw Error(data.error);return data;}
 function rows(target,labels,values){const list=document.getElementById(target);list.replaceChildren();for(const [key,label]of Object.entries(labels)){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=values[key]===true?'確認済み':values[key]===false?'未確認':'確認できず';dd.className=values[key]===true?'ok':'pending';row.append(dt,dd);list.append(row);}}
 const configurationLabels={seller_saved:'販売者情報の保存',test_bank_saved:'テスト用振込先の保存',owner_notifications_configured:'あなたへのLINE通知先設定',hosting_schema_installed:'新しい受付・公開処理のDB反映',hosting_mode_enabled:'新しい公開処理への切替',production_storage_configured:'本番用の公開ストレージ設定',stable_domain_configured:'正式ドメイン・HTTPS確認',backup_attested:'実バックアップの確認記録',commercial_policy_approved:'本販売の契約条件の承認',production_bank_saved:'本販売の振込先設定'};
+function setupCardTest(){
+ if(location.origin!=='https://sho-web-support-preview.zodiac-suu.workers.dev')return;
+ const el=id=>document.getElementById(id), panel=el('card-check'), form=el('cardTest'), plan=el('cardPlan'), output=el('cardState'), refresh=el('cardReload'), key='sho-checkout-test';
+ const labels={unconfigured:'テスト専用キーが未設定です。Supabaseのシークレットに SHO_CHECKOUT_TEST_KEY を登録してください。',configured:'テスト専用キーは設定済みです。',invalid:'注文ID、見積りへの同意、支払期限をご確認ください。無料案件は対象外です。',failed:'カードが拒否されました。',expired:'テスト決済の期限が切れました。',review:'返金額または取引の確認が必要です。',refunded:'全額返金済みです。',mismatch:'金額または注文情報が一致しません。',paid:'テスト決済が完了しました。',unpaid:'テスト決済は未完了です。',stripe_error:'Stripeのテスト接続または権限を確認してください。'};
+ panel.hidden=false;
+ plan.onchange=()=>{el('cardOrderBox').hidden=plan.value!=='order'};
+ async function run(body){
+   refresh.disabled=el('cardStart').disabled=true;
+   output.textContent='確認中…';
+   try{
+     const {data,error}=await websiteSupabase.functions.invoke('website-card-test',{body});
+     if(error||!data)throw Error();
+     if(data.state==='created'&&new URL(data.url).origin==='https://checkout.stripe.com'&&data.session.startsWith('cs_test_')){
+       sessionStorage.setItem(key,JSON.stringify({...body,action:'check',session:data.session}));
+       location.assign(data.url);return;
+     }
+     form.hidden=data.state==='unconfigured';
+     output.textContent=(data.amount?data.amount.toLocaleString('ja-JP')+'円（税込）・':'')+(labels[data.state]||'テスト接続を確認できません。');
+   }catch{output.textContent='テスト接続を確認できません。再ログイン後にお試しください。'}
+   finally{refresh.disabled=el('cardStart').disabled=false;}
+ }
+ form.onsubmit=e=>{
+   e.preventDefault();
+   const order=el('cardOrder').value.trim();
+   if(plan.value==='order'&&!/^\d{1,20}$/.test(order)){output.textContent='注文IDを数字で入力してください。';return;}
+   run({action:'create',...(plan.value==='order'?{order}:{plan:plan.value,nonce:crypto.randomUUID()})});
+ };
+ refresh.onclick=()=>run(JSON.parse(sessionStorage.getItem(key)));
+ refresh.hidden=!sessionStorage.getItem(key);
+ if(location.hash==='#card-check')panel.scrollIntoView();
+ if(!refresh.hidden)refresh.click();else run({action:'ready'});
+}
 function showLaunchTasks(values){
  const groups=[
    [['seller_saved','production_bank_saved'],'販売者情報と本番の振込先を確認し、下書きを保存','sales-settings.html'],
@@ -39,5 +87,5 @@ function showLaunchTasks(values){
 }
 const lineLabels={credential_valid:'LINE APIの認証',official_account_matches:'HP販売の公式アカウント照合',webhook_configured:'問い合わせ受信先の照合',webhook_active:'Webhook受信の有効化',signed_empty_webhook_verified:'LINEからの署名付き疎通',real_message_receipt_verified:'実際の問い合わせの受信'};
 button.onclick=async()=>{button.disabled=true;status.textContent='LINEの接続を検査しています。メッセージは送信しません。';try{const result=await api('line_check');rows('lineResults',lineLabels,result.line);status.textContent=result.line.signed_empty_webhook_verified?'LINEの認証と署名付き疎通を確認しました。実際の問い合わせ・納品通知の送受信は、通しテストで確認します。':({LINE_CREDENTIALS_MISSING:'LINEのチャネル情報または認証トークンが実行環境で利用できません。接続設定を確認してください。',LINE_AUTHENTICATION_FAILED:'LINEのチャネル認証が通りませんでした。登録値を確認してください。',LINE_ACCOUNT_MISMATCH:'このHP販売の公式LINEと、設定された接続先が一致しません。',LINE_WEBHOOK_DISABLED:'LINEのWebhook受信が無効です。',LINE_WEBHOOK_ENDPOINT_NOT_VERIFIED:'LINEの問い合わせ受信先が、このサービスの受信先と一致しません。'}[result.line.reason]||'LINE接続に未確認の項目があります。表示された項目の設定を確認してください。');}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
-(async()=>{try{if(!await requireWebsiteSession())return;const result=await api('status');rows('configuration',configurationLabels,result.configuration);showLaunchTasks(result.configuration);if(result.line_test){const url=new URL(result.line_test.open_line_url);if(url.origin==='https://line.me'&&url.pathname==='/R/oaMessage/%40144dlsxp/'&&result.line_test.real_order===false){document.getElementById('lineFixture').hidden=false;document.getElementById('testOrderCode').textContent=result.line_test.order_code;document.getElementById('openLineFixture').href=url.href;document.getElementById('testPairingState').textContent=result.line_test.line_linked?'テスト注文のLINE連携は記録されています。実機の受付返信も確認してください。':'まだLINE連携前です。上のリンクからテスト文を送信してください。';}}document.getElementById('privateChecks').hidden=false;status.textContent='準備状況を読み込みました。公式LINEの接続を検査できます。';}catch(e){status.textContent=e.message;}})();
+(async()=>{try{if(!await requireWebsiteSession())return;const result=await api('status');rows('configuration',configurationLabels,result.configuration);showLaunchTasks(result.configuration);if(result.line_test){const url=new URL(result.line_test.open_line_url);if(url.origin==='https://line.me'&&url.pathname==='/R/oaMessage/%40144dlsxp/'&&result.line_test.real_order===false){document.getElementById('lineFixture').hidden=false;document.getElementById('testOrderCode').textContent=result.line_test.order_code;document.getElementById('openLineFixture').href=url.href;document.getElementById('testPairingState').textContent=result.line_test.line_linked?'テスト注文のLINE連携は記録されています。実機の受付返信も確認してください。':'まだLINE連携前です。上のリンクからテスト文を送信してください。';}}document.getElementById('privateChecks').hidden=false;setupCardTest();status.textContent='準備状況を読み込みました。公式LINEの接続を検査できます。';}catch(e){status.textContent=e.message;}})();
 </script></body></html>

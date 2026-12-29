@@ -31,6 +31,8 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: customer-hosting-v2/package-lock.json
+      - name: Check approved totals, card declines and refunds without a payment key
+        run: node --test ../supabase/functions/website-card-test/core.test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify RPCs and privileges on disposable PostgreSQL 17
         env:
