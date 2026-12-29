@@ -42,3 +42,5 @@ await probe('card-test','POST',401,{action:'create'},previewOrigin);
 await probe('card-test','POST',401,{action:'check'},previewOrigin);
 // verify_jwt rejects missing credentials before the function can check Origin.
 await probe('card-test','POST',401,{action:'ready'},'https://sho-support.github.io');
+
+await probe('inbox','POST',401,{action:'list'},previewOrigin);
