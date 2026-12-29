@@ -1,0 +1,76 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>LINE相談｜SHO</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff7f8;color:#143440;font:15px/1.6 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:20px 14px 80px}a{color:#00667a}nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}nav{justify-content:space-between}h1{font-size:24px;margin:20px 0 12px}input,select,button,textarea{font:inherit;font-size:16px;color:inherit;background:white;border:1px solid #b4cdd3;border-radius:9px;padding:10px;min-width:0;max-width:100%}input{flex:1 1 155px}button{cursor:pointer}button:disabled{opacity:.55}.primary{background:#006575;color:white;border-color:#006575}details{background:white;border-radius:12px;border:1px solid #d0e4e9;margin:10px 0;overflow-wrap:anywhere}summary{cursor:pointer;padding:14px}summary b{display:block;margin-top:4px}.tag{color:#07606e;background:#e0f3f4;border-radius:6px;padding:2px 6px}.warn{color:#9c3916;background:#fff1da}small,time,#status{color:#516871;font-size:13px}article{padding:0 14px 16px}p{white-space:pre-wrap;margin:9px 0}.clip{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:4px 0 0}.info{background:#f2f7fa;padding:10px;border-radius:8px;font-size:14px}textarea{display:block;width:100%;margin:4px 0 12px}label{font-weight:600;display:block;margin-top:12px}label textarea{font-weight:400}.error{color:#a43823}dialog{max-width:min(460px,94vw);border:0;border-radius:12px;color:inherit;overflow-wrap:anywhere}dialog::backdrop{background:#1238}dialog p{max-height:45vh;overflow:auto}
+</style></head><body><main><nav><a href="index.html">管理トップ</a><a href="orders.html">注文管理</a><a href="https://manager.line.biz/" target="_blank" rel="noopener">公式LINE ↗</a></nav>
+<h1>LINE相談</h1><form class="row" id="filters"><input aria-label="検索" placeholder="番号・サイト名・名前" type="search" maxlength="60"><select aria-label="対応状況"><option value="open">未対応</option><option value="done">対応済み</option><option value="all">すべて</option></select><button class="primary">表示</button></form>
+<p id="status" role="status">ログインを確認中…</p><div id="items"></div><button id="more" hidden>続きを見る</button>
+<dialog><strong></strong><p></p><div class="row"><button>戻る</button><button class="primary">この内容で送信</button></div></dialog>
+</main><script type="module">
+import {requireWebsiteSession,websiteSupabase} from '../website-client.js';
+const $=s=>document.querySelector(s),list=$('#items'),status=$('#status'),more=$('#more'),dlg=$('dialog');
+const fmt=d=>d?new Date(d).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'未設定';
+const states={new:'新着',review:'相談中',done:'対応済み',sending:'送信確認',sent:'送信済み'};
+const plans={one:'1ページ',semi:'セミオーダー',full:'フルオーダー'};
+const stage={pending_payment:'見積り・入金確認',site_created:'制作・公開管理',cancelled:'取消',pending_line:'LINE連携待ち'};
+const add=(parent,tag,value,cls='')=>{const el=document.createElement(tag);el.textContent=value;el.className=cls;parent.append(el);return el};
+async function api(body){
+ const {data,error}=await websiteSupabase.functions.invoke('website-inbox',{body});
+ if(error||!data)throw Error('運営者ログインと接続をご確認ください。');
+ if(data.error)throw Error(data.error);return data;
+}
+function confirmSend(title,body){
+ dlg.querySelector('strong').textContent=title;dlg.querySelector('p').textContent=body;
+ return new Promise(resolve=>{dlg.onclose=()=>resolve(dlg.returnValue==='yes');dlg.returnValue='';dlg.querySelector('button').onclick=()=>dlg.close('no');dlg.querySelector('.primary').onclick=()=>dlg.close('yes');dlg.showModal()});
+}
+let before,query={},busy=false;
+function render(m){
+ const card=add(list,'details',''),sum=add(card,'summary','');
+ const title=['#'+m.inquiry_no,m.order_code&&'注文 '+m.order_code,m.site_id&&'SITE '+m.site_id,m.site_name,m.display_name].filter(Boolean).join(' / ');
+ add(sum,'span',states[m.state]+' · '+m.tag,'tag'+(m.tag==='要判断'||m.state==='sending'?' warn':''));add(sum,'time',' '+fmt(m.received_at));
+ add(sum,'b',title);add(sum,'p',m.body,'clip');
+ let loaded=false;
+ card.ontoggle=async()=>{
+ if(!card.open||loaded)return;loaded=true;
+ const a=add(card,'article','');add(a,'p',m.body);
+ try{
+ const d=await api({action:'detail',id:m.inquiry_no}),o=d.order,s=d.site;
+ const lines=[];
+ if(o)lines.push('注文 '+o.code+' ／ '+(plans[o.plan]||o.plan)+' ／ '+(stage[o.status]||o.status), (o.consent==='accepted'?'同意済み':'同意未確認')+(o.amount!=null?'　'+Number(o.amount).toLocaleString('ja-JP')+'円（税込）':''));
+ if(s)lines.push(s.site_id+' '+s.site_name,'通常更新の無料期限 '+(s.update_free_until?new Date(s.update_free_until).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'未設定'),'軽微な調整の期限 '+(s.adjustment_free_until?new Date(s.adjustment_free_until).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'未設定'));
+ if(!o&&!s)lines.push('契約未特定。必要に応じてサイト番号をご確認ください。');
+ if(m.tag==='更新相談'||m.tag==='要判断')lines.push('無料対応や追加料金は、契約と残り回数を確認して判断してください。');
+ add(a,'p',lines.join('\n'),'info');
+ if(d.history.length||d.updates.length){const h=add(a,'details','');add(h,'summary','この方の直近の相談・更新記録');const inner=add(h,'article','');for(const x of d.history){add(inner,'p','#'+x.inquiry_no+' '+fmt(x.received_at)+' '+x.body);if(x.state==='sent')add(inner,'p','返信：'+x.draft,'info')}for(const x of d.updates)add(inner,'p',fmt(x.created_at)+' 更新 '+x.status+' / '+x.billing_category)}
+ if(!m.notified_at)add(a,'p','運営者へのLINE通知は未確認です。','error');
+ const field=(name,n,v,max)=>{const l=add(a,'label',name),t=add(l,'textarea','');t.rows=n;t.value=v;t.maxLength=max;return t};
+ const memo=field('自分用メモ（送信されません）',2,m.memo,1000);
+ const draft=field(m.state==='sent'?'送信した内容':'返信案（編集できます）',5,m.draft||m.suggestion,1500);
+ if(m.state==='sent'){memo.readOnly=draft.readOnly=true;return}
+ const retry=m.state==='sending';if(retry){draft.readOnly=memo.readOnly=true;add(a,'p','送信結果が未確認です。公式LINEを確認し、必要な場合のみ同じ内容で再試行してください。','error')}
+ const buttons=add(a,'div','','row'),note=add(a,'p','','error');
+ const btn=(label,fn,cls='')=>{const b=add(buttons,'button',label,cls);b.onclick=fn};
+ async function change(state){
+ const send=state==='send';
+ if(send&&(!draft.value.trim()||!await confirmSend(title,draft.value.trim())))return;
+ const all=buttons.querySelectorAll('button');all.forEach(b=>b.disabled=true);
+ try{const r=await api({action:send?'send':'save',id:m.inquiry_no,revision:m.revision,confirm:send,state,draft:draft.value,memo:memo.value});
+ if(!r.ok)throw Error('更新に失敗しました。');
+ card.replaceChildren();add(card,'summary',title+'　'+(send?'送信受付済み':state==='done'?'対応済み':'保存済み'));card.open=false;card.ontoggle=null;
+ }catch(e){note.textContent=e.message;all.forEach(b=>b.disabled=false)}
+ }
+ if(!retry){btn('下書き保存',()=>change('review'));if(m.state!=='done')btn('対応済みにする',()=>change('done'))}
+ btn('コピー',async()=>{try{await navigator.clipboard.writeText(draft.value);note.textContent='コピーしました'}catch{draft.select();note.textContent='長押ししてコピーしてください'}});
+ if(d.canSend&&m.state!=='done')btn(retry?'同じ内容で再試行':'送信内容を確認',()=>change('send'),'primary');
+ }catch(e){add(a,'p',e.message,'error')}
+ };
+}
+async function refresh(append=false){
+ if(busy)return;busy=true;more.hidden=true;status.textContent='読込中…';
+ if(!append){list.replaceChildren();before=undefined;query={term:$('input').value.trim(),filter:$('select').value}}
+ try{const d=await api({action:'list',...query,before});for(const m of d.items)render(m);before=d.items.at(-1)?.inquiry_no;more.hidden=!d.more;status.textContent=list.children.length?list.children.length+'件表示　開いて内容を確認':'該当する相談はありません。'}catch(e){status.textContent=e.message}finally{busy=false}
+}
+if(await requireWebsiteSession()){
+const focus=location.hash.slice(1);
+if(/^\d{1,12}$/.test(focus)){$('input').value=focus;$('select').value='all';}
+ $('#filters').onsubmit=e=>{e.preventDefault();refresh()};more.onclick=()=>refresh(true);await refresh();const target=[...list.children].find(x=>x.querySelector('b').textContent.split(' ')[0]==='#'+focus);if(target)target.open=true;}
+</script></body></html>
