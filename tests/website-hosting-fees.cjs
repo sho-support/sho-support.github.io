@@ -32,7 +32,7 @@ async function checkShareImages(page, check, outputDir) {
   await page.click('#sheetDialog button');
   const prices = await downloadedImage(page, '料金表を画像で保存', 'sho-website-prices.png');
   const labels = await page.evaluate(() => window.drawnPriceLabels);
-  check(labels.includes('1,980円')&&labels.includes('4,980円'),'Both one-time calendar prices are printed');
+  check(labels.includes('1,980円')&&labels.includes('2,980円'),'Both one-time calendar prices are printed');
   check(prices.equals(Buffer.from((await page.locator('#priceThumb').getAttribute('src')).split(',')[1],'base64')),'Preview and download match exactly');
   check(['¥15,000〜', '¥22,000〜', '¥30,000〜', '6,000円 / 年', '9,000円', '¥7,000 / 月'].every(label => labels.includes(label)), 'The price image includes the fixed standard restoration amount');
   check(labels.join('').includes('公開終了から90日以内'), 'Price image states the restoration deadline from end of publication');
