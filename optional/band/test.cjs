@@ -243,5 +243,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await demo.inputValue('#people'),'3');
  await demo.fill('#people','5');await demo.fill('#time','17:30');await demo.click('#event button:not([type])');
  await demo.waitForSelector('#entry',{state:'hidden'});await demo.click('[aria-current]');await demo.check('input[value="練習"]');assert.equal(await demo.inputValue('#people'),'5');
+ console.log('Calendar browser checks passed: access, mobile, attendance, timing and cost split');
  }finally{await b.close()}
 })()

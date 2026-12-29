@@ -2,7 +2,7 @@ name: Sales journey verification
 on:
   push:
     branches: [architecture/sales-cloudflare]
-    paths: ['.github/workflows/sales-journey-qa.yml']
+    paths: ['.github/workflows/sales-journey-qa.yml', 'website-support.html', 'website-payment.html', 'website-order*.html', 'admin/orders.html', 'supabase/functions/website-card-test/**']
 permissions:
   contents: read
 jobs:
