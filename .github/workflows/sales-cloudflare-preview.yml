@@ -60,7 +60,7 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      EXPECTED_SALES_PREVIEW_VERSION: 83ac8493-3fa0-431f-a42d-6cfbf0f7af7c
+      EXPECTED_SALES_PREVIEW_VERSION: 5dd84dea-0845-499f-9f52-31250f08c068
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -95,7 +95,19 @@ jobs:
           node-version: '22'
       - run: node scripts/build-sales-cloudflare.mjs
       - name: Recheck the existing deployment without redeploying or using credentials
-        run: node scripts/verify-sales-cloudflare.mjs sales-hosting/preview-deployment.json
+        run: |
+          node scripts/verify-sales-cloudflare.mjs sales-hosting/preview-deployment.json
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          for(const name of ['support','legal','terms']){
+            const r=await fetch('https://sho-web-support-preview.zodiac-suu.workers.dev/website-'+name+'.html');
+            assert(r.ok);
+            const html=await r.text();
+            assert(html.includes('2,980円') && html.includes('1,980円') && !html.includes('4,980円'));
+            if(name==='support')assert(html.includes('2%2C980')&&!html.includes('4%2C980'));
+            console.log(name,'live calendar pricing OK');
+          }
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
