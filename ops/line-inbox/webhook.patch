@@ -1,0 +1,143 @@
+--- a/supabase/functions/website-line-webhook/index.ts
++++ b/supabase/functions/website-line-webhook/index.ts
+@@ -1,4 +1,4 @@
+-import { adminClient, json, linePush, notifyOwner, getLineMessagingToken } from '../_shared/website.ts';
++import { adminClient, json, linePush, getLineMessagingToken } from '../_shared/website.ts';
+ import {isLineReceiptTestCode,lineReceiptTestReply} from '../_shared/line-receipt-test.mjs';
+ 
+ async function sha256Hex(value:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');}
+@@ -69,14 +69,14 @@
+     for (const event of events) {
+       if (event?.type !== 'message' || event?.message?.type !== 'text') continue;
+       const lineUserId = String(event?.source?.userId || '');
+-      if (!lineUserId) continue;
++      if (!lineUserId || event.source?.type!=='user') continue;
+ 
+       const text = String(event.message.text || '').trim();
+ 
+       const adminCode = Deno.env.get('LINE_ADMIN_LINK_CODE') || '';
+       const adminLink = text.match(/^SHO\s+ADMIN\s+LINK\s+(.+)$/i);
+       if (adminLink && adminCode && adminLink[1].trim() === adminCode) {
+-        const p = await profile(lineUserId);
++        const p = await profile(lineUserId).catch(()=>null);
+         const { error: settingError } = await admin.from('website_settings').upsert({
+           key: 'line_owner',
+           value: { user_id: lineUserId, display_name: p?.displayName || null },
+@@ -87,12 +87,48 @@
+         continue;
+       }
+ 
++      if (adminLink) continue;
++      // Only an authenticated 1:1 message can reach the operator inbox.
++      async function recordInquiry(orderCode:string|null,siteId:string|null,knownName?:string,first=false){
++        const messageId=String(event.message.id||'');
++        if(!messageId)return;
++        let owner=ownerLineUserId;
++        if(!owner){
++          const cfg=await admin.from('website_settings').select('value').eq('key','line_owner').maybeSingle();
++          if(cfg.error)throw cfg.error;
++          owner=cfg.data?.value?.user_id||'';
++        }
++        if(owner===lineUserId)return;
++        const compact=(s:any)=>String(s||'').replace(/[\r\n\t]/g,' ').trim().slice(0,80);
++        const display=compact(knownName||(await profile(lineUserId).catch(()=>null))?.displayName)||'表示名なし';
++        let siteName='';
++        if(siteId){
++          const site=await admin.from('website_sites').select('site_name').eq('site_id',siteId).maybeSingle();
++          siteName=compact(site.data?.site_name);
++        }
++        const body=text.replace(/連携コード\s*[:：]?\s*[a-f0-9]+/gi,'[連携コード非表示]')
++          .replace(/[a-f0-9]{40,}/gi,'[コード非表示]').slice(0,5000);
++        const inbox=()=>admin.from('website_line_inbox');
++        const row={message_id:messageId,sender_hash:await sha256Hex(lineUserId),display_name:display,
++          order_code:orderCode,site_id:siteId,site_name:siteName||null,body};
++        const saved=await inbox().upsert(row,{onConflict:'message_id',ignoreDuplicates:true});
++        if(saved.error)throw saved.error;
++        const {data:m,error}=await inbox().select('inquiry_no,notified_at,retry_key,body,display_name,site_name,site_id,order_code').eq('message_id',messageId).single();
++        if(error||!m)throw error||Error('inbox');
++        if(!owner||m.notified_at)return;
++        const label=[m.order_code?'注文 '+m.order_code:'',m.site_id?'SITE '+m.site_id:'',m.site_name,m.display_name].filter(Boolean).join(' / ');
++        const what=first?'見積り依頼':/カレンダー/.test(m.body)?'カレンダー相談':'LINE相談';
++        const result=await linePush(owner,'【'+what+' #'+m.inquiry_no+'】\n'+label+'\n'+m.body.slice(0,1400),m.retry_key).catch(()=>null);
++        if(result && 'ok' in result && result.ok)await inbox().update({notified_at:new Date().toISOString()}).eq('message_id',messageId);
++        else console.error('Owner notification pending',m.inquiry_no);
++      }
++
+       const orderMatch = text.match(/注文ID\s*[:：]?\s*((?:[FSP]\d{4,6}|\d{4,10}))/i) || text.match(/\b([FSP]\d{4,6})\b/i);
+       if (orderMatch) {
+         const orderCode = String(orderMatch[1] || orderMatch[0]).toUpperCase();
+         const { data: order, error: orderError } = await admin
+           .from('website_orders')
+-          .select('id,order_code,status,plan,template_style,update_plan,custom_domain,amount_from,line_user_id,line_link_token_hash')
++          .select('id,order_code,status,plan,template_style,update_plan,custom_domain,amount_from,line_user_id,line_link_token_hash,site_id')
+           .eq('order_code', orderCode)
+           .maybeSingle();
+         if (orderError) throw orderError;
+@@ -107,7 +143,11 @@
+             }
+           }
+           if(order.line_user_id&&order.line_user_id!==lineUserId){await reply(event.replyToken,'この注文IDは別のLINEアカウントに紐づいています。ご本人確認が必要な場合は管理者へご相談ください。');continue;}
+-          const p = await profile(lineUserId);
++          if(order.status!=='pending_line'&&!isLineReceiptTestCode(order.order_code)){
++            if(order.line_user_id===lineUserId)await recordInquiry(order.order_code,order.site_id);
++            continue;
++          }
++          const p = await profile(lineUserId).catch(()=>null);
+           const { data: linkedOrder, error: orderUpdateError } = await admin
+             .from('website_orders')
+             .update({
+@@ -131,6 +171,7 @@
+             continue;
+           }
+ 
++          await recordInquiry(order.order_code,order.site_id,p?.displayName,true);
+           const planLabel = order.plan === 'one' ? '1ページサイト' : order.plan === 'semi' ? 'セミオーダーサイト' : 'フルオーダーサイト';
+           const templateLine = order.template_style ? `\nテンプレート: ${order.template_style}` : '';
+           const { data: bankSetting } = await admin
+@@ -184,7 +225,7 @@
+ 
+         if (site) {
+           siteId = site.site_id;
+-          const p = await profile(lineUserId);
++          const p = await profile(lineUserId).catch(()=>null);
+           const { data: previous } = await admin
+             .from('website_line_links')
+             .select('line_user_id')
+@@ -217,6 +258,7 @@
+           .limit(2);
+         if (linkError) throw linkError;
+         if ((links || []).length > 1) {
++          await recordInquiry(null,null);
+           await reply(
+             event.replyToken,
+             '複数のホームページが登録されています。相談内容に「SITE ID 1242」のように、対象のSITE IDを添えてお送りください。',
+@@ -226,8 +268,16 @@
+         siteId = links?.[0]?.site_id || null;
+       }
+ 
+-      if (!siteId) continue;
+-
++      if (!siteId) {
++        const pending=await admin.from('website_orders').select('order_code').eq('line_user_id',lineUserId)
++          .eq('status','pending_payment').is('site_id',null).limit(2);
++        if(pending.error)throw pending.error;
++        const orders=(pending.data||[]).filter((o:any)=>!isLineReceiptTestCode(o.order_code));
++        await recordInquiry(orders.length===1&&!idMatch&&!orderMatch&&!/カレンダー/.test(text)?orders[0].order_code:null,null);
++        continue;
++      }
++
++      await recordInquiry(null,siteId);
+       await admin.from('website_activity').insert({
+         site_id: siteId,
+         actor_type: 'customer_line',
+@@ -243,9 +293,7 @@
+         );
+       }
+ 
+-      if (lineUserId !== ownerLineUserId) {
+-        await notifyOwner(`【LINE相談 / SITE ID ${siteId}】\n${text.slice(0, 1500)}`);
+-      }
++
+     }
+ 
+     return json({ ok: true });
