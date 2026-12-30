@@ -20,6 +20,7 @@ Deno.serve(async req=>{
     const key=Deno.env.get('SHO_CHECKOUT_LIVE_KEY')||'';
     if(Deno.env.get('SHO_CARD_LINKS_ENABLED')!=='true'||!key.startsWith('rk_live_'))return reply('disabled');
     const {order,fingerprint,action}=await req.json();
+    if(action==='available')return reply('ready');
     if(!/^\d{1,20}$/.test(order)||!['create','check'].includes(action))return reply('invalid');
     async function current(){
       const r=await admin.from('website_orders').select('order_code,plan,site_id,status,selections').eq('order_code',order).single();

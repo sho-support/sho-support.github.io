@@ -18,6 +18,9 @@ footer{padding:28px 0;border-top:1px solid var(--line);color:#777;font-size:.68r
 <body>
 <header><div class="wrap head"><div class="brand">SHO WEB SUPPORT</div><a class="back" href="website-order.html">← 戻る</a></div></header>
 <main class="wrap">
+<section class="notice" id="card-received" hidden>カード決済の手続きから戻りました。入金状況を照合します。重ねてお振り込みをせず、公式LINEでの確認をお待ちください。</section>
+<section class="notice" id="card-cancelled" hidden>カード決済の画面を閉じました。お支払い状況が不明な場合は、再決済の前に公式LINEでご確認ください。</section>
+<script>if(['#card-received','#card-cancelled'].includes(location.hash))document.querySelector(location.hash).hidden=false;</script>
 <section class="hero"><small>PAYMENT</small><h1>お支払いについて</h1><p>お支払いは銀行振込です。見積り依頼だけでは支払い・契約確定は発生しません。正式条件をLINEで確認してからお振込みください。</p></section>
 <section class="steps">
 <div class="step"><b>01</b><strong>見積り依頼の内容を確認</strong><p>制作プラン、テンプレート、更新プラン、独自ドメインの有無を確認します。</p></div>

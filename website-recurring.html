@@ -1,0 +1,54 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>お支払いと自動更新｜SHO</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff8f8;color:#173943;font:16px/1.65 system-ui,sans-serif}main{max-width:660px;margin:auto;padding:24px 16px 80px}a{color:#006577}h1{font-size:24px}h2{font-size:18px;margin:0}section{background:white;border-radius:14px;padding:20px;margin:16px 0;border:1px solid #cfe2e3}strong{font-size:24px}p{margin:8px 0}small{display:block;color:#425f65}button,.go{margin-top:14px;background:#006876;color:white;border:0;font:inherit;font-weight:bold;padding:12px;border-radius:9px;display:block;text-align:center;width:100%;cursor:pointer}button:disabled{background:#617678;cursor:default}label{display:block;margin:18px 0 0}input{width:18px;height:18px;vertical-align:middle}#site{overflow-wrap:anywhere}#mode{font-weight:bold;color:#9a3b18}summary{cursor:pointer}nav{display:flex;gap:14px;flex-wrap:wrap}</style></head>
+<body><main><a href="website-portal.html">マイページへ</a>
+<h1>お支払いと自動更新</h1><p id="site"></p><p id="mode" role="status">契約状況を確認中…</p>
+<div id="cards"></div><nav><a href="website-terms.html">利用条件</a><a href="website-legal.html">販売表記</a><a href="https://line.me/R/ti/p/@144dlsxp">LINEで相談</a></nav>
+</main><script type="module">
+import {requireWebsiteSession,websiteSupabase} from './website-client.js';
+const site=new URL(location.href).searchParams.get('site');
+const add=(root,tag,t)=>{const x=document.createElement(tag);x.textContent=t;root.append(x);return x};
+const cards=document.querySelector('#cards'),mode=document.querySelector('#mode');
+const date=t=>new Date(t*1000).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'long',timeStyle:'short'})+'（日本時間）';
+const errors={line:'LINEとの連携をご確認ください。',disabled:'現在、カード自動更新のお申込みは受け付けていません。',review:'お支払い期間を確認します。公式LINEへご連絡ください。',reconfirm:'契約状況が変わりました。画面を再読み込みしてください。'};
+async function api(body){
+ const {data,error}=await websiteSupabase.functions.invoke('website-recurring',{body:{...body,site}});
+ if(error||!data||data.error)throw Error(errors[data?.error]||'状況を確認できません。再読み込みするか公式LINEへご連絡ください。');
+ return data;
+}
+async function show(plan){
+ const annual=plan==='annual',amount=annual?6000:7000,label=annual?'サイト公開維持費':'通常更新（月8回まで）';
+ const box=add(cards,'section','');add(box,'h2',label);
+ const price=add(box,'strong',annual?'年額 6,000円':'月額 7,000円');price.append('（税込）');
+ const action=async (b,fn)=>{b.disabled=true;try{await fn()}catch(e){add(box,'p',e.message)}};
+ try{
+ const d=await api({action:'view',plan});
+ mode.textContent=d.live?'':'テスト環境です。実際の請求はありません。';
+ const q=d.quote;
+ if(q){
+ if(q.amount!==amount||q.site!==site||q.plan!==plan)throw Error('料金を再確認してください。');
+ add(box,'p',q.first?'登録時は0円。初回決済は'+date(q.first)+'です。':'カード登録時に初回分を決済します。');
+ add(box,'p',annual?'以後12か月ごとに6,000円。決済30日前と7日前にLINEでお知らせします。':'以後1か月ごとに7,000円。決済3日前にLINEでお知らせします。');
+ add(box,'small','申込日が通知日を過ぎている場合、その回の事前通知はありません。次回決済前にこの画面から停止できます。停止後もお支払い済みの期間はご利用いただけます。');
+ add(box,'small',annual?'公開を継続しない場合、期間満了で公開が終了します。':'未使用回数の繰り越しはありません。ページ追加や大幅な変更は別途お見積りです。');
+ const l=add(box,'label',''),c=add(l,'input','');c.type='checkbox';l.append(label+'の料金と自動更新に同意します');
+ const b=add(box,'button','カード決済画面へ');b.disabled=true;c.onchange=()=>b.disabled=!c.checked;
+ b.onclick=()=>action(b,async()=>{c.disabled=true;const r=await api({...q,action:'enroll',accept:c.checked});if(!r.url||new URL(r.url).origin!=='https://checkout.stripe.com')return location.reload();location.assign(r.url)});
+ }else{
+ const labels={pending:'カード登録が未完了です。',active:'自動更新中',stopping:'次回の自動更新は停止済みです。',ended:'契約期間が終了しました。',expired:'登録期限が過ぎました。再読み込みしてください。',failed:'決済を確認できません。公式LINEへご連絡ください。'};
+ add(box,'p',labels[d.state]||'契約を確認してください。');
+ if(d.next&&d.state==='active')add(box,'p','次回決済 '+date(d.next));
+ if(d.paid)add(box,'small','入金確認済みの期限 '+date(d.paid));
+ if(d.state==='pending'&&d.url&&new URL(d.url).origin==='https://checkout.stripe.com'){const a=add(box,'a','登録を続ける');a.href=d.url;a.className='go'}
+ if(['active','failed'].includes(d.state)){
+ const b=add(box,'button','次回の自動請求を停止');
+ b.onclick=()=>{if(confirm(label+'の次回更新を停止しますか？ 確定済みの請求は取り消されません。'))action(b,async()=>{await api({action:'stop',plan,id:d.id,confirm:true});location.reload()})};
+ }
+ }
+ }catch(e){mode.textContent='';add(box,'p',e.message)}
+}
+if(site&&await requireWebsiteSession()){
+ document.querySelector('#site').textContent='サイト番号 '+site;
+ await Promise.all(['monthly','annual'].map(show));
+}else if(!site)mode.textContent='マイページで対象のサイトを選択してください。';
+</script></body></html>

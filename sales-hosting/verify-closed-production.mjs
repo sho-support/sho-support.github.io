@@ -44,3 +44,6 @@ await probe('card-test','POST',401,{action:'check'},previewOrigin);
 await probe('card-test','POST',401,{action:'ready'},'https://sho-support.github.io');
 
 await probe('inbox','POST',401,{action:'list'},previewOrigin);
+
+await probe('recurring','POST',401,{action:'view'},previewOrigin);
+await probe('card-links','POST',401,{action:'available'},previewOrigin);

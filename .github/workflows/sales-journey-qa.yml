@@ -2,7 +2,7 @@ name: Sales journey verification
 on:
   push:
     branches: [architecture/sales-cloudflare]
-    paths: ['.github/workflows/sales-journey-qa.yml', 'website-support.html', 'website-payment.html', 'website-order*.html', 'admin/inbox.html', 'admin/orders.html', 'admin/readiness.html', 'tests/website-card-admin.cjs', 'supabase/functions/website-card-test/**']
+    paths: ['.github/workflows/sales-journey-qa.yml', 'website-support.html', 'website-payment.html', 'website-order*.html', 'admin/inbox.html', 'admin/orders.html', 'admin/readiness.html', 'tests/website-card-admin.cjs', 'supabase/functions/website-card-test/**', 'supabase/functions/website-recurring/**', 'website-recurring.html']
 permissions:
   contents: read
 jobs:
@@ -32,7 +32,7 @@ jobs:
           cache: npm
           cache-dependency-path: customer-hosting-v2/package-lock.json
       - name: Check approved totals, card declines and refunds without a payment key
-        run: node --test ../supabase/functions/website-card-test/core.test.mjs
+        run: node --test ../supabase/functions/website-card-test/core.test.mjs ../supabase/functions/website-recurring/core.test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify RPCs and privileges on disposable PostgreSQL 17
         env:
@@ -72,7 +72,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           failures=0
-          for suite in inbox card-admin smoke order-lifecycle hosting-ui intake-materials contract-ui hosting-fees password-ui; do
+          for suite in recurring inbox card-admin smoke order-lifecycle hosting-ui intake-materials contract-ui hosting-fees password-ui; do
             if timeout 105 node tests/website-$suite.cjs; then echo "PASS $suite"; else echo "FAIL $suite"; failures=1; fi
           done
           node --experimental-vm-modules --test customer-hosting-v2/tests/hosting-routes.integration.mjs

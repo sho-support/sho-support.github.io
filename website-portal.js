@@ -45,6 +45,17 @@ try{
       }).join('');
       sitesBox.classList.remove('hidden');
       sitesBox.querySelectorAll('details.card').forEach(card=>card.addEventListener('click',event=>{if(!event.target.closest('summary,a,button,input'))card.open=false;}));
+      if(sites.some(s=>s.status==='live')){
+        websiteSupabase.functions.invoke('website-recurring',{body:{action:'available'}}).then(({data})=>{
+          if(!data?.available||data.live!==true)return;
+          for(const t of sitesBox.querySelectorAll('[data-site-views]')){
+            if(!sites.some(s=>s.site_id===t.dataset.siteViews&&s.status==='live'))continue;
+            const a=document.createElement('a');a.className='btn';a.textContent='カード自動更新・停止';
+            a.href='website-recurring.html?site='+encodeURIComponent(t.dataset.siteViews);
+            t.parentElement.querySelector('.actions')?.append(a);
+          }
+        }).catch(()=>{});
+      }
       for(const site of sites.filter(x=>x.status==='live')){
         const target=[...sitesBox.querySelectorAll('[data-site-views]')].find(x=>x.dataset.siteViews===site.site_id);
         if(!target)continue;
