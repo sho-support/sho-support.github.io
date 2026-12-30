@@ -13,7 +13,7 @@ Deno.serve(async req=>{
  const env=(k:string)=>Deno.env.get(k)||'';
  const live=env('SHO_RECURRING_MODE')==='live',stage=env('SHO_RECURRING_MODE')==='sandbox';
  const key=env(live?'SHO_CHECKOUT_LIVE_KEY':'SHO_CHECKOUT_TEST_KEY');
- if(live&&(env('SHO_RECURRING_RELEASE')!== 'sho-card-20261230-v1'||env('SHO_RECURRING_JOB_SECRET').length<32))return reply({error:'disabled'});
+ if(live&&(env('SHO_RECURRING_RELEASE')!== 'sho-card-20261230-v1'))return reply({error:'disabled'});
  if(!(live||stage)||!key.startsWith(live?'rk_live_':'rk_test_'))return reply({error:'disabled'});
  const db=adminClient(),table=()=>db.from('sho_card_contracts');
  async function stripe(path:string,data?:URLSearchParams,id?:string){
@@ -58,11 +58,14 @@ Deno.serve(async req=>{
  try{
   const b=await req.json();
   if(b.action==='sync'){
-   if(env('SHO_RECURRING_JOB_SECRET').length<32||bearer!==env('SHO_RECURRING_JOB_SECRET'))return reply({},403);
-   const rows=ok(await table().select('*').eq('live',live).in('state',['active','pending','failed','stopping']).order('id').limit(101));
+   if(!/^[0-9a-f-]{36}$/.test(bearer)||!ok(await db.from('sho_card_scheduler').delete().eq('ticket',bearer).gt('valid_until',new Date().toISOString()).select('request_id').maybeSingle()))return reply({},403);
+   const rows=ok(await table().select('*').eq('live',live).in('state',['active','pending','failed','stopping']).not('session_id','is',null).order('id').limit(101));
    let failed=0;
-   for(const row of rows.slice(0,100)){
-    try{if(!row.session_id)continue;await notify(await sync(row))}catch{failed++}
+   // Ten at a time to avoid exhausting the worker on slow network responses.
+   for(let i=0;i<Math.min(rows.length,100);i+=10){
+    await Promise.all(rows.slice(i,i+10).map(async (row:any)=>{
+      try{await notify(await sync(row))}catch{failed++}
+    }));
    }
    return reply({failed,overflow:rows.length>100},failed||rows.length>100?503:200);
   }
