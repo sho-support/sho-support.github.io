@@ -89,6 +89,10 @@
     </div>
     <button id="card-stop" type="button" hidden>次回の自動請求を停止（見本）</button>
     <p id="card-status" role="status"></p>
+    <details><summary>カード決済前のLINE通知例</summary>
+      <p>月額更新プランは毎月の決済3日前、公開維持費は毎年の決済30日前と7日前にお知らせします。各プランに同意した場合のみ自動更新されます。</p>
+      <p id="monthly-example"></p><p id="annual-example"></p>
+    </details>
   </section>
   <section aria-labelledby="publication">
     <h2 id="publication">契約期間と引き渡し</h2>
@@ -114,6 +118,7 @@
   </section>
 </main>
 <script type="module">
+import {reminder} from './reminder.mjs';
 import { HOSTING_OFFER, HOSTING_RESTORATION, restorationPrice } from '../../supabase/functions/_shared/hosting-offer.mjs';
 import { renderBillingNotices } from '../../website-billing-notice.js';
 import { renewalWindow, selectRenewal } from './policy.mjs';
@@ -151,6 +156,10 @@ function render() {
   const effectiveTerm = confirmedUntil && !term.card ? { ...term, confirmedUntil } : term;
   const view = renewalWindow(effectiveTerm, now);
   const card = cardRenewalWindow(effectiveTerm, now);
+  for(const [plan,fee,lead] of [['monthly',7000,3],['annual',cardRenewalTerms.feeJpy,7]]){
+    const sample=reminder({plan,fee,chargeAt:expiresAt,subscriptionId:'sample',acceptedAt:expiresAt-40*86400000,status:'scheduled'},expiresAt-lead*86400000);
+    text(plan+'-example',sample.text);
+  }
   renderBillingNotices(document.getElementById('billing-notices'), card.status === 'failed' ? [{
     kind: 'card_renewal_failed', failed_at: new Date(term.card.failedAt).toISOString(), site_name: 'サンプルバンド公式サイト',
   }] : []);
