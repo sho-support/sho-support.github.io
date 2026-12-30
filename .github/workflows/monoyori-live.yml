@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: 7e688ca0e1f43324288137780ac859a1255a0f37
+          ref: fe1c214ba094549877da11234d304d3fa67e7b3f
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
