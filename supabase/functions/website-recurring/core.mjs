@@ -70,10 +70,11 @@ export function inspect(r,s){
   if(i?.status!=='paid'||i.livemode!==r.live||i.customer!==s.customer||i.currency!=='jpy'||i.total!==p.fee||
     i.amount_paid!==p.fee||i.amount_due!==p.fee||i.amount_remaining!==0||
     i.parent?.subscription_details?.subscription!==s.id||i.lines?.data?.length!==1||
-    i.lines.data[0].period?.end!==next||i.lines.data[0].amount!==p.fee)throw Error('invoice');
+    !Number.isSafeInteger(it.current_period_start)||it.current_period_start>=next||!/^in_[A-Za-z0-9]+$/.test(i.id)||
+    i.lines.data[0].period?.start!==it.current_period_start||i.lines.data[0].period?.end!==next||i.lines.data[0].amount!==p.fee)throw Error('invoice');
  }
  return {state:s.cancel_at_period_end||s.cancel_at?'stopping':'active',next_at:next,
-   ...(s.status==='active'?{paid_until:next,invoice_id:s.latest_invoice.id}:{})};
+   ...(s.status==='active'?{paid_from:it.current_period_start,paid_until:next,invoice_id:s.latest_invoice.id}:{})};
 }
 export function notification(row,now){
  const p=planOf(row.plan);

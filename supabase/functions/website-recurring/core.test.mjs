@@ -15,10 +15,10 @@ for(const [plan,amount,interval] of [['monthly',7000,'month'],['annual',6000,'ye
  assert.equal(x.get('subscription_data[trial_end]'),String(q.first));
  assert.equal(x.get('line_items[0][price_data][unit_amount]'),String(amount));
  });
- const invoice={id:'in_test',status:'paid',livemode:false,customer:r.customer_id,currency:'jpy',amount_due:amount,amount_paid:amount,total:amount,amount_remaining:0,parent:{subscription_details:{subscription:r.sub_id}},lines:{data:[{amount,period:{end:q.first}}]}};
- const sub={id:r.sub_id,customer:r.customer_id,collection_method:'charge_automatically',livemode:false,currency:'jpy',metadata:{sho_contract:r.id},status:'active',items:{data:[{current_period_end:q.first,quantity:1,price:{currency:'jpy',unit_amount:amount,recurring:{interval,interval_count:1},tax_behavior:'inclusive'}}]},latest_invoice:invoice};
+ const invoice={id:'in_test',status:'paid',livemode:false,customer:r.customer_id,currency:'jpy',amount_due:amount,amount_paid:amount,total:amount,amount_remaining:0,parent:{subscription_details:{subscription:r.sub_id}},lines:{data:[{amount,period:{start:now,end:q.first}}]}};
+ const sub={id:r.sub_id,customer:r.customer_id,collection_method:'charge_automatically',livemode:false,currency:'jpy',metadata:{sho_contract:r.id},status:'active',items:{data:[{current_period_start:now,current_period_end:q.first,quantity:1,price:{currency:'jpy',unit_amount:amount,recurring:{interval,interval_count:1},tax_behavior:'inclusive'}}]},latest_invoice:invoice};
  test(plan+' subscription validation',()=>{
- assert.equal(inspect(r,sub).paid_until,q.first);
+ assert.equal(inspect(r,sub).paid_until,q.first);assert.equal(inspect(r,sub).paid_from,now);
  assert.equal(inspect(r,{...sub,status:'trialing',trial_end:q.first}).paid_until,undefined);
  assert.equal(inspect(r,{...sub,cancel_at_period_end:true}).state,'stopping');
  assert.equal(inspect(r,{...sub,status:'past_due'}).state,'failed');

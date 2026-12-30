@@ -1,0 +1,27 @@
+name: Card renewal checks
+on:
+  push:
+    branches: [architecture/sales-cloudflare]
+    paths:
+      - 'ops/card-renewal/**'
+      - '.github/workflows/recurring-ledger.yml'
+      - 'supabase/functions/website-recurring/**'
+      - 'supabase/migrations/*card*.sql'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test supabase/functions/website-recurring/core.test.mjs
+      - run: psql -v ON_ERROR_STOP=1 postgres://postgres:fixture@127.0.0.1:5432/postgres -f ops/card-renewal/allowance.test.sql
