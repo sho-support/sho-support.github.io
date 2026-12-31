@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: sho-support/ai-trend-blog
-          ref: fe1c214ba094549877da11234d304d3fa67e7b3f
+          ref: 34ed59ae780c456db2d91cfae6840f1b60754c02
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -242,6 +242,11 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_twinings_20261230.js
+      - name: Verify Sarasa refill comparison and exact merchant links before publication
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
+          MONOYORI_SARASA_LAUNCH: ${{ github.event_name == 'push' }}
+        run: node portal-tools/test_sarasa_20270101.js
       - name: Verify API credentials and require a new, isolated Worker
         run: |
           node --input-type=module <<'JS'
@@ -367,6 +372,11 @@ jobs:
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
         run: node portal-tools/test_twinings_20261230.js --public
+      - name: Verify public Sarasa refill comparison and calculator
+        env:
+          NODE_PATH: /tmp/monoyori-qa/node_modules
+          MONOYORI_SARASA_LAUNCH: ${{ github.event_name == 'push' }}
+        run: node portal-tools/test_sarasa_20270101.js --public
       - name: Inspect rendered photos, ratings and mobile overflow
         env:
           NODE_PATH: /tmp/monoyori-qa/node_modules
